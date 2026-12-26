@@ -60,6 +60,8 @@ export interface Finding {
   /** OSV findings only: the pinned dependency and the versions that fix the advisory. */
   dependency: Dependency | null
   fixed_versions: string[]
+  /** Advisories retrieved from the vector store as prompt context, never as a verdict. */
+  rag_context?: string[]
 }
 
 export interface FileEdit {
