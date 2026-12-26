@@ -31,7 +31,7 @@ export function runSentence(run: RunRecord, workingAgent: string | null): string
     case 'queued':
       return 'Waiting for a free slot.'
     case 'running':
-      return workingAgent ? `The ${workingAgent} is working.` : 'The run is in progress.'
+      return workingAgent ? `${workingAgent} is working.` : 'The run is in progress.'
     case 'awaiting_review':
       return run.review?.can_approve
         ? 'The patch passed validation and waits for your approval.'
