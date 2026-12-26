@@ -232,8 +232,8 @@ make backend    # API on http://localhost:8000 (docs at /docs)
 make frontend   # dashboard on http://localhost:5173
 ```
 
-Open the dashboard, choose **New scan** and enter `demo://vulnerable-python`. This demo
-repository needs no network access and no GitHub account, and goes through the whole
+Open the dashboard and press **Start scan**; the form already holds
+`demo://vulnerable-python`. This demo repository needs no network access and no GitHub account, and goes through the whole
 pipeline from analysis to the review step.
 
 ### Scanning a real GitHub repository
