@@ -1,58 +1,85 @@
 import { useEffect, useState } from 'react'
 import ReactDiffViewer, { DiffMethod } from 'react-diff-viewer-continued'
 import { getFileContent } from '../../api/client'
+import { useMediaQuery } from '../../components/useMediaQuery'
+import { undoPatch } from './baseSide'
+
+const added = (strength: number) =>
+  `color-mix(in srgb, var(--go-lamp) ${strength}%, var(--plate))`
+const removed = (strength: number) =>
+  `color-mix(in srgb, var(--stop-lamp) ${strength}%, var(--plate))`
 
 /**
- * Dark theme for the diff library, which styles through emotion rather than Tailwind.
- * Values mirror the tokens in index.css so the panel does not look bolted on.
+ * The diff library styles through emotion rather than CSS classes. Its colours point at
+ * the tokens in index.css, so one definition follows both themes.
  */
 const diffStyles = {
   variables: {
     dark: {
-      diffViewerBackground: '#07080b',
-      diffViewerColor: '#e7eaf0',
-      addedBackground: 'rgba(16, 185, 129, 0.10)',
-      addedColor: '#c9f5e3',
-      removedBackground: 'rgba(244, 63, 94, 0.10)',
-      removedColor: '#ffd7de',
-      wordAddedBackground: 'rgba(16, 185, 129, 0.28)',
-      wordRemovedBackground: 'rgba(244, 63, 94, 0.28)',
-      gutterBackground: '#0c0e13',
-      gutterColor: '#5b6273',
-      addedGutterBackground: 'rgba(16, 185, 129, 0.16)',
-      removedGutterBackground: 'rgba(244, 63, 94, 0.16)',
-      highlightBackground: '#12151d',
-      codeFoldBackground: '#0c0e13',
-      codeFoldGutterBackground: '#0c0e13',
-      codeFoldContentColor: '#8d95a5',
-      emptyLineBackground: '#07080b',
+      diffViewerBackground: 'var(--plate)',
+      diffViewerColor: 'var(--ink)',
+      diffViewerTitleBackground: 'var(--plate)',
+      diffViewerTitleColor: 'var(--ink)',
+      diffViewerTitleBorderColor: 'var(--rule)',
+      addedBackground: added(13),
+      addedColor: 'var(--ink)',
+      removedBackground: removed(12),
+      removedColor: 'var(--ink)',
+      wordAddedBackground: added(36),
+      wordRemovedBackground: removed(32),
+      gutterBackground: 'var(--plate-2)',
+      gutterColor: 'var(--muted)',
+      addedGutterBackground: added(24),
+      addedGutterColor: 'var(--ink)',
+      removedGutterBackground: removed(22),
+      removedGutterColor: 'var(--ink)',
+      highlightBackground: 'var(--plate-2)',
+      codeFoldBackground: 'var(--plate-2)',
+      codeFoldGutterBackground: 'var(--plate-2)',
+      codeFoldContentColor: 'var(--muted)',
+      emptyLineBackground: 'var(--plate)',
     },
   },
-  line: { fontSize: '11.5px', lineHeight: '1.8' },
-  gutter: { fontSize: '10.5px', minWidth: '36px', width: '36px' },
+  titleBlock: { padding: '9px 14px' },
+  line: { fontSize: '13px', lineHeight: '1.65' },
+  gutter: { minWidth: '40px', width: '40px', padding: '0 8px' },
   // The library floors `.diff-container` at `min-width: 1000px`, which is wider than the
   // work column. Its own `width: 100%` never wins, so the "after" side was clipped at the
   // panel edge with the only horizontal scrollbar stranded at the bottom of a tall diff.
   // Releasing the floor lets the fixed layout share the real width between the two sides.
   diffContainer: { minWidth: 0, width: '100%', tableLayout: 'fixed' as const },
-  contentText: { wordBreak: 'break-word' as const, whiteSpace: 'pre-wrap' as const },
+  contentText: { fontFamily: 'var(--code)',  wordBreak: 'break-word' as const, whiteSpace: 'pre-wrap' as const },
 }
 
-export function DiffViewer({ runId, path }: { runId: string; path: string }) {
+const titleStyle = { fontFamily: 'var(--sans)', fontSize: '15px', fontWeight: 600 }
+
+export function DiffViewer({
+  runId,
+  path,
+  patch,
+}: {
+  runId: string
+  path: string
+  patch: string
+}) {
   const [sides, setSides] = useState<{ base: string; working: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const wide = useMediaQuery('(min-width: 900px)')
 
   useEffect(() => {
     let cancelled = false
     setSides(null)
     setError(null)
-    // The patch is applied but never committed, so the base side comes from HEAD.
+    // Until publishing commits the patch, HEAD is the base side. Afterwards HEAD already
+    // contains it and both sides are equal, so the base is rebuilt from the stored diff.
     Promise.all([
       getFileContent(runId, path, 'base').then((file) => file.content).catch(() => ''),
       getFileContent(runId, path, 'working').then((file) => file.content),
     ])
       .then(([base, working]) => {
-        if (!cancelled) setSides({ base, working })
+        if (cancelled) return
+        const original = base === working ? undoPatch(working, patch, path) : null
+        setSides({ base: original ?? base, working })
       })
       .catch((reason: unknown) => {
         if (!cancelled) setError(reason instanceof Error ? reason.message : 'Could not load diff')
@@ -60,21 +87,22 @@ export function DiffViewer({ runId, path }: { runId: string; path: string }) {
     return () => {
       cancelled = true
     }
-  }, [runId, path])
+  }, [runId, path, patch])
 
-  if (error) return <div className="empty">{error}</div>
-  if (!sides) return <div className="empty">Loading diff…</div>
+  if (error) return <p className="empty">Could not load the diff: {error}</p>
+  if (!sides) return <p className="empty">Loading diff…</p>
 
   return (
-    <div className="min-w-0 overflow-x-auto text-[11px]">
+    <div className="diff">
       <ReactDiffViewer
         oldValue={sides.base}
         newValue={sides.working}
-        splitView
+        splitView={wide}
         useDarkTheme
+        hideSummary
         compareMethod={DiffMethod.WORDS}
-        leftTitle="Before"
-        rightTitle="After · agent patch"
+        leftTitle={<span style={titleStyle}>Before</span>}
+        rightTitle={<span style={titleStyle}>After the patch</span>}
         styles={diffStyles}
       />
     </div>

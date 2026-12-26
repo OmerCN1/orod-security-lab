@@ -10,6 +10,8 @@ interface UseRun {
   busy: boolean
   start: (repositoryUrl: string, model: string | null, trusted: boolean) => Promise<void>
   open: (runId: string) => Promise<void>
+  /** Leaves the run without stopping it; it stays in the history. */
+  close: () => void
   stop: () => Promise<void>
   review: (decision: ReviewDecision, feedback?: string) => Promise<void>
   dismissError: () => void
@@ -117,6 +119,16 @@ export function useRun(): UseRun {
     [attach, guard],
   )
 
+  const close = useCallback(() => {
+    closeStream()
+    runIdRef.current = null
+    statusRef.current = null
+    cursorRef.current = 0
+    setRun(null)
+    setEvents([])
+    setError(null)
+  }, [closeStream])
+
   const stop = useCallback(
     () =>
       guard(async () => {
@@ -157,6 +169,7 @@ export function useRun(): UseRun {
     busy,
     start,
     open,
+    close,
     stop,
     review,
     dismissError: useCallback(() => setError(null), []),

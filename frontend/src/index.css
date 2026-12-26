@@ -1,186 +1,249 @@
 @import "tailwindcss";
+@import "./styles/line.css";
+@import "./styles/run.css";
 
 /*
- * Dark-only developer tool. The palette is deliberately narrow: three surface levels,
- * one border tone, one accent. Depth comes from 1px borders and surface steps rather
- * than glows, which is what keeps dense panels readable for long periods.
+ * A signal box, not a terminal. A patch travels down a line of stations and cannot reach
+ * a pull request until every signal is clear, so the interface is drawn as the control
+ * panel for that line: enamel green ground, pale plates, ink-coloured track.
  *
- * Status colours (pass/hold/fail/busy) are kept separate from the accent so "this needs
- * attention" never competes with "this is interactive". Agent identity colours are used
- * only on avatar rings — never as a fill — so five agents do not become five themes.
+ * One rule holds it together: green, amber, red and blue are signal lamps. They report
+ * state and appear nowhere else. Buttons, links and selection are all ink, so nothing
+ * coloured is ever mere decoration.
  */
 :root {
-  --ground: #07080b;
-  --pane: #0c0e13;
-  --raise: #12151d;
-  --raise-2: #191d27;
+  color-scheme: light dark;
 
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.14);
+  --ground: light-dark(#d3ded6, #13211e);
+  --plate: light-dark(#f0f5f1, #1b2c28);
+  --plate-2: light-dark(#e2eae4, #243934);
+  --rule: light-dark(#b9c8be, #34504a);
+  --track-idle: light-dark(#97aba0, #4b665f);
 
-  --text: #e7eaf0;
-  --muted: #8d95a5;
-  --faint: #5b6273;
-  --ghost: #3d4351;
+  --ink: light-dark(#15292a, #e4eee9);
+  --ink-2: light-dark(#28403f, #c5d4cd);
+  --muted: light-dark(#465e57, #a0b5ad);
+  --on-ink: light-dark(#f0f5f1, #13211e);
 
-  --accent: #4f9cf9;
+  /* Lamps are fills; the matching text tones are darker or lighter to stay readable. */
+  --go: light-dark(#0a6340, #67d6a1);
+  --go-lamp: light-dark(#17966a, #35b681);
+  --hold: light-dark(#7a4a00, #f2c260);
+  --hold-lamp: light-dark(#efa31d, #efa31d);
+  --stop: light-dark(#a82119, #ff9d90);
+  --stop-lamp: light-dark(#d23a2e, #e5574a);
+  --move: light-dark(#1c4a94, #94bfff);
+  --move-lamp: light-dark(#2c6bce, #4a89ea);
 
-  --pass: #34d399;
-  --hold: #fbbf24;
-  --fail: #fb7185;
-  --busy: #4f9cf9;
+  --sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --sign: "Barlow Semi Condensed", "Barlow", ui-sans-serif, sans-serif;
+  --code: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
-  --id-architect: #60a5fa;
-  --id-security: #fbbf24;
-  --id-developer: #a78bfa;
-  --id-validator: #22d3ee;
-  --id-reviewer: #34d399;
-
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: var(--text);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
   background: var(--ground);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  color-scheme: dark;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
-
-/*
- * An inline SVG with no size expands to its intrinsic 300x150 and bursts whatever
- * contains it. This floor makes a forgotten size a cosmetic slip instead of a broken
- * layout; every explicit size below is a class selector and still wins.
- */
 svg { flex: none; }
-
-/* The document scrolls. Panels grow to fit their content rather than each owning a
-   private scrollbar, so a long diff is read by scrolling the page. */
 html, body, #root { min-height: 100%; }
-body { margin: 0; min-width: 960px; background: var(--ground); }
+body { margin: 0; background: var(--ground); }
 button, input, textarea, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
 
-/* Horizontal bars sit under content strips, so they stay slimmer than vertical ones. */
-::-webkit-scrollbar { width: 9px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .18); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, .3); }
-
-/* --- typographic roles ------------------------------------------------------ */
-
-.mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-variant-ligatures: none; }
+.code { font-family: var(--code); font-variant-ligatures: none; font-size: .875em; }
 .num { font-variant-numeric: tabular-nums; }
-.label {
-  @apply text-[10px] font-medium uppercase;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  letter-spacing: .16em;
-  color: var(--faint);
+.sign { font-family: var(--sign); font-weight: 600; letter-spacing: -.005em; line-height: 1.15; }
+.quiet { color: var(--muted); }
+/* Generated status words arrive in lower case; sentence case is a display concern. */
+.sentence::first-letter { text-transform: uppercase; }
+
+.tone-go { color: var(--go); }
+.tone-hold { color: var(--hold); }
+.tone-stop { color: var(--stop); }
+.tone-move { color: var(--move); }
+.tone-idle { color: var(--muted); }
+
+/* --- lamp: the one coloured object ---------------------------------------------- */
+
+.lamp {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--track-idle);
 }
+.lamp-go { background: var(--go-lamp); box-shadow: none; }
+.lamp-hold { background: var(--hold-lamp); box-shadow: none; }
+.lamp-stop { background: var(--stop-lamp); box-shadow: none; }
+.lamp-move { background: var(--move-lamp); box-shadow: none; }
 
-/* --- structure -------------------------------------------------------------- */
+/* --- controls -------------------------------------------------------------------- */
 
-.divider { border-color: var(--line); }
-.bar {
-  @apply flex shrink-0 items-center gap-3;
-  border-bottom: 1px solid var(--line);
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  transition: background-color .12s, color .12s;
 }
-/* Bars that stay put while the page scrolls under them. Each needs its own opaque
-   background or the content shows through. */
-.stick-top { @apply sticky z-20; top: 0; background: var(--pane); }
-.stick-sub { @apply sticky z-10; top: 48px; }
+.button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.button-solid { background: var(--ink); color: var(--on-ink); }
+.button-solid:hover:not(:disabled) { background: var(--ink-2); }
+.button:disabled { border-color: var(--track-idle); color: var(--muted); }
+.button-solid:disabled { background: transparent; }
 
-.empty {
-  @apply flex min-h-24 flex-1 items-center justify-center px-6 text-center text-[12px] leading-5;
-  color: var(--faint);
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 5px;
 }
+.icon-button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 
-/* --- controls ---------------------------------------------------------------- */
+.link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.link:hover { text-decoration-thickness: 2px; }
 
+.field-label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 15px; }
+.field-help { margin-top: 6px; font-size: 14px; color: var(--muted); }
 .field {
-  @apply w-full rounded-md border px-2.5 py-2 text-[12px] outline-none transition;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  border-color: var(--line);
-  background: var(--ground);
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--track-idle);
+  border-radius: 5px;
+  background: light-dark(#fff, #13211e);
 }
-.field::placeholder { color: var(--ghost); }
-.field:focus { border-color: var(--line-strong); background: var(--raise); }
+.field:focus { border-color: var(--ink); outline: 1px solid var(--ink); outline-offset: 0; }
+.field::placeholder { color: var(--muted); opacity: 1; }
+input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--ink); }
 
-/* Tailwind v4 cannot @apply a non-utility class, so each variant carries the base. */
-@utility btn-base {
-  @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-[12.5px] font-medium transition;
-}
-.btn-primary { @apply btn-base font-semibold text-[#04070d]; background: var(--accent); }
-.btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
-.btn-ghost { @apply btn-base; border: 1px solid var(--line-strong); color: var(--muted); }
-.btn-ghost:hover:not(:disabled) { background: var(--raise); color: var(--text); }
-.btn-success { @apply btn-base font-semibold text-[#04281c]; background: var(--pass); }
-.btn-success:hover:not(:disabled) { filter: brightness(1.08); }
-.btn-danger {
-  @apply btn-base;
-  border: 1px solid rgba(251, 113, 133, .35);
-  background: rgba(251, 113, 133, .09);
-  color: #fda4af;
-}
-.btn-danger:hover:not(:disabled) { background: rgba(251, 113, 133, .17); }
-/*
- * `@apply btn-base` inlines the utility's declarations rather than adding the class to
- * the element, so a `.btn-base:disabled` rule would never match. Each variant is named.
- */
-.btn-primary:disabled,
-.btn-ghost:disabled,
-.btn-success:disabled,
-.btn-danger:disabled {
-  opacity: .45;
-  filter: none;
-  background: var(--raise-2);
-  color: var(--muted);
-  border-color: var(--line);
-}
+/* --- frame ----------------------------------------------------------------------- */
 
-/* --- chips / tabs ------------------------------------------------------------ */
-
-.chip {
-  @apply inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[11.5px] transition;
-  border: 1px solid var(--line);
-  color: var(--muted);
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 28px;
 }
-.chip:hover { border-color: var(--line-strong); background: var(--raise); color: var(--text); }
-.chip-active { border-color: var(--line-strong); background: var(--raise-2); color: var(--text); }
+.brand { display: inline-flex; align-items: center; gap: 11px; font-size: 24px; }
 
-.tab {
-  @apply inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[12.5px] font-medium transition;
-  color: var(--faint);
+.frame {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 28px;
+  padding: 8px 28px 28px;
+  flex: 1;
 }
-.tab:hover:not(:disabled) { color: var(--muted); }
-.tab-active { background: var(--raise-2); color: var(--text); }
-.tab-count {
-  @apply rounded-full px-1.5 py-px text-[10.5px] font-medium;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  background: rgba(255, 255, 255, .06);
-  color: var(--muted);
+.frame-single { grid-template-columns: minmax(0, 1fr); }
+
+.plate { background: var(--plate); border-radius: 6px; }
+
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 28px 12px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 6px;
+  background: var(--plate);
+  box-shadow: inset 5px 0 0 var(--stop-lamp);
 }
 
-/* --- code -------------------------------------------------------------------- */
-
-.code-block {
-  @apply overflow-auto p-3 text-[11px] leading-[1.65];
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  color: var(--muted);
-  background: var(--ground);
+.services {
+  position: fixed;
+  inset: 60px 28px auto auto;
+  margin: 0;
+  width: min(380px, calc(100vw - 32px));
+  padding: 8px 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: var(--plate);
+  color: var(--ink);
 }
+.services li { display: grid; grid-template-columns: 10px 84px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 8px 0; font-size: 15px; }
+.services li + li { border-top: 1px solid var(--rule); }
 
-/* --- motion ------------------------------------------------------------------ */
-
-@keyframes orod-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 var(--halo, rgba(79, 156, 249, .5)); }
-  65% { box-shadow: 0 0 0 6px transparent; }
+.dialog {
+  margin: auto;
+  width: 520px;
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--plate);
+  color: var(--ink);
 }
-.breathe { animation: orod-breathe 1.6s ease-in-out infinite; }
+.dialog::backdrop { background: rgb(12 26 24 / .62); }
+
+/* --- run list -------------------------------------------------------------------- */
+
+.runs-toggle { display: none; }
+.runs-list { display: flex; flex-direction: column; gap: 2px; }
+.run-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 2px 11px;
+  align-items: baseline;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 6px;
+  text-align: left;
+}
+.run-row:hover { background: color-mix(in srgb, var(--plate) 55%, transparent); }
+.run-row[aria-current="true"] { background: var(--plate); }
+.run-row small { grid-column: 2; font-size: 14px; color: var(--muted); }
+
+/* --- home ------------------------------------------------------------------------ */
+
+.home { max-width: 1240px; width: 100%; margin: 0 auto; }
+.home-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 460px);
+  gap: 64px;
+  align-items: center;
+  padding: 36px 0 44px;
+}
+.home h1 { font-size: clamp(34px, 4.1vw, 58px); line-height: 1.04; letter-spacing: -.018em; text-wrap: balance; }
+.home-runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; }
+
+@media (max-width: 1080px) {
+  .frame { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .home-top { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 16px; }
+  .runs-toggle { display: inline-flex; }
+  .runs-heading { display: none; }
+  .runs:not([data-open="true"]) .runs-list { display: none; }
+  .runs-list { margin-top: 8px; }
+}
+@media (max-width: 640px) {
+  .masthead { padding: 10px 16px; }
+  .frame { padding: 4px 16px 16px; }
+  .alert { margin-inline: 16px; }
+  .services { right: 16px; }
+  .health-text { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .breathe { animation: none; }
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
