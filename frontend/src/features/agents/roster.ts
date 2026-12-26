@@ -298,12 +298,14 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
 
   if (!life.finished) {
     const current = attempts.length + 1
+    const last = attempts.at(-1)
+    const refused = last !== undefined && str(last.payload, 'reason') !== null
     return {
       stateLabel: 'thinking',
       headline:
         attempts.length === 0
           ? `Attempt 1 — asking ${run.model ?? 'the model'} for a patch…`
-          : `Attempt ${current} — the previous diff would not apply, trying again…`,
+          : `Attempt ${current} — ${refused ? 'the previous diff would not apply' : 'the previous patch was sent back'}, trying again…`,
       steps,
     }
   }

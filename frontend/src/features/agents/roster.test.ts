@@ -333,6 +333,21 @@ describe('buildRoster', () => {
     expect(developer?.headline).toContain('ConnectError')
   })
 
+  it('says why the developer is trying again', () => {
+    const retrying = (payload: Record<string, unknown>) =>
+      buildRoster(
+        record({ status: 'running' }),
+        [
+          event({ agent: 'developer', event_type: 'agent_started' }),
+          event({ agent: 'developer', event_type: 'patch', payload }),
+          event({ agent: 'developer', event_type: 'agent_started' }),
+        ],
+        true,
+      ).find((snapshot) => snapshot.definition.id === 'developer')?.headline
+    expect(retrying({ attempt: 1 })).toContain('sent back')
+    expect(retrying({ attempt: 1, reason: 'corrupt patch' })).toContain('would not apply')
+  })
+
   it('does not claim a first-time patch when validation sent earlier ones back', () => {
     const patch = {
       unified_diff: '',
