@@ -6,6 +6,21 @@ Phase 9 — Agent-centred dashboard
 
 ## Completed
 
+- Dashboard redesigned as a signal-box line diagram. The five agents are stations and the
+  draft pull request is the last stop, barred in red while validation blocks the patch and
+  in amber while it waits for approval. Patches sent back by the Validator or the reviewer
+  are drawn as return arcs. Colour is reserved for state. The home page now explains the
+  pipeline and holds the scan form; light and dark themes follow the system or a manual
+  choice; the layout works down to 375px. Fonts are bundled, so the browser makes no
+  outside requests.
+- Findings show the flagged source lines, remediation, CWE and the advisories retrieved
+  from Chroma (labelled as context, not as a verdict), grouped by who handles them.
+- Dashboard fixes found on the way: the diff of a published run was empty, because after
+  the commit `HEAD` already contains the patch (the base is now rebuilt from the stored
+  diff, and only when it matches exactly); a replay showed the reviewer's decision before
+  it was made; a run that failed or was stopped mid-step kept its "asking the model"
+  message; a repaired patch was described as "first time".
+
 - A repair after a combined code and dependency patch no longer fails every time. The
   repair prompt showed the model the whole previous diff, including the pin change OROD
   makes itself; the model edited `requirements.txt`, which it was not given, and each
@@ -299,9 +314,6 @@ Phase 9 — Agent-centred dashboard
 - `pickle-untrusted-data`, `xml-entity-expansion` and `jinja2-autoescape-disabled` import
   third-party packages that are not installed in the fixture environment; they carry no
   regression tests, so those cases are validated by scanners alone.
-- The team strip is a fixed five-column grid inside a fixed-height shell, so on a viewport
-  shorter than roughly 900px the work area becomes cramped. `body` keeps its 960px minimum
-  width; there is no narrow-viewport layout.
 - A Starlette deprecation warning recommends future TestClient migration from `httpx` to `httpx2`.
 - External Semgrep rules and live OSV access require network availability; deterministic scanners continue.
 - Edits must copy indentation exactly; only trailing whitespace is forgiven. Files with
@@ -309,6 +321,11 @@ Phase 9 — Agent-centred dashboard
 
 ## Last Verified Commands
 
+- Dashboard redesign: `npm test -- --run` 66 passed, `npm run lint`, `npx tsc -b` and
+  `npm run build` clean. Browser pass on a copy of the local data at 1440, 1100 and 375px
+  in both themes: replay, a published run's diff, a run failing without Ollama, and a live
+  demo run from scan to approval using the deterministic codemod (no model).
+  Backend code, prompts and routing are unchanged, so `make eval` was not re-run.
 - Repair context and live run: `uv run --no-sync pytest -q` — 309 passed, 1 opt-in Docker
   test skipped; Ruff and strict mypy (80 source files) passed. `python -m evals run
   --model qwen2.5-coder:14b --check-baseline ../docs/evals/latest.json` — baseline
