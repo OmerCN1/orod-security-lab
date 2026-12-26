@@ -1,0 +1,108 @@
+/* --- run heading ----------------------------------------------------------------- */
+
+.run-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 24px; }
+.run-heading h1 { font-size: clamp(27px, 2.7vw, 38px); letter-spacing: -.012em; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-top: 8px; font-size: 15px; color: var(--muted); }
+
+/* --- work ------------------------------------------------------------------------ */
+
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+
+.tabs { display: flex; gap: 26px; padding: 0 22px; border-bottom: 1px solid var(--rule); }
+.tab { position: relative; min-height: 52px; font-weight: 600; color: var(--muted); }
+.tab:hover:not(:disabled), .tab[aria-selected="true"] { color: var(--ink); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 4px; background: var(--ink); }
+.tab .num { margin-left: 5px; font-weight: 500; color: var(--muted); }
+
+.empty { padding: 44px 24px; text-align: center; color: var(--muted); }
+.notice { margin: 18px 22px 0; padding: 11px 16px; border-radius: 4px; background: var(--plate-2); box-shadow: inset 5px 0 0 var(--track-idle); font-size: 15px; }
+.notice-stop { box-shadow: inset 5px 0 0 var(--stop-lamp); }
+.notice-hold { box-shadow: inset 5px 0 0 var(--hold-lamp); }
+
+/* --- findings -------------------------------------------------------------------- */
+
+.finding-group { padding: 20px 22px 6px; }
+.finding-group + .finding-group { border-top: 1px solid var(--rule); }
+.finding-group > header h2 { font-size: 20px; }
+.finding { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 0 14px; padding: 16px 0; }
+.finding + .finding { border-top: 1px solid var(--rule); }
+.severity { padding-top: 1px; font-weight: 600; font-size: 15px; }
+.severity i { display: flex; gap: 3px; margin-top: 5px; }
+.severity i b { width: 11px; height: 5px; border-radius: 1px; background: currentColor; opacity: .2; }
+.severity i b[data-on="true"] { opacity: 1; }
+.finding h3 { font-weight: 600; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.finding-facts { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 5px; font-size: 15px; color: var(--muted); }
+
+.source { margin-top: 10px; overflow-x: auto; border-radius: 4px; background: var(--plate-2); font: 13px/1.65 var(--code); }
+.source code { display: block; width: max-content; min-width: 100%; padding: 7px 0; font: inherit; }
+.source-line { display: block; padding: 0 14px; white-space: pre; }
+.source-line[data-flagged="true"] { background: color-mix(in srgb, var(--stop-lamp) 17%, transparent); box-shadow: inset 4px 0 0 var(--stop-lamp); }
+.source-line span { display: inline-block; min-width: 2.6em; color: var(--muted); user-select: none; }
+
+.more { margin-top: 10px; font-size: 15px; }
+.more summary { width: fit-content; font-weight: 600; }
+.more dl { margin-top: 8px; display: grid; gap: 12px; max-width: 74ch; }
+.more dt { font-weight: 600; }
+.more dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+
+/* --- station sheet ---------------------------------------------------------------- */
+
+.sheet { padding: 20px 22px 22px; }
+.sheet h2 { font-size: 24px; }
+.steps { margin-top: 14px; max-height: 420px; overflow-y: auto; }
+.steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0; border-top: 1px solid var(--rule); font-size: 15px; line-height: 1.4; }
+.steps svg { margin-top: 3px; }
+.steps p { overflow-wrap: anywhere; }
+.log { margin-top: 10px; display: grid; gap: 7px; font-size: 14px; line-height: 1.4; }
+.log li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+
+/* --- patch ------------------------------------------------------------------------ */
+
+.file-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 22px 0; }
+.file-tab { padding: 5px 11px; border-radius: 4px; border: 1.5px solid var(--track-idle); font: 500 13.5px var(--code); }
+.file-tab[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.diff { margin-top: 16px; padding-bottom: 6px; overflow-x: auto; border-top: 1px solid var(--rule); }
+
+/* --- decision ---------------------------------------------------------------------- */
+
+/* The only inverted surface on the page: the one thing the run needs from a person. */
+.decision {
+  position: sticky;
+  z-index: 20;
+  bottom: 14px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  color: #f0f5f1;
+  background: light-dark(#15292a, #2d4841);
+  box-shadow: 0 0 0 5px var(--ground);
+  --ink: #f0f5f1;
+  --muted: #b6c8bf;
+  --track-idle: #6f8a81;
+  --hold: #f2c260;
+}
+.decision-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
+.decision .approve { background: #67d6a1; border-color: #67d6a1; color: #10231f; }
+.decision .approve:hover:not(:disabled) { background: #85e2b6; }
+.decision .approve:disabled { background: transparent; border-color: var(--track-idle); color: var(--muted); }
+.decision .field { background: #0f1f1d; color: #f0f5f1; }
+.decision .button-solid { color: #15292a; }
+.decision .button-solid:hover:not(:disabled) { background: #d3ded6; }
+.decision .button-solid:disabled { color: var(--muted); }
+
+@media (max-width: 1240px) {
+  .work { grid-template-columns: minmax(0, 1fr); }
+  .work > aside { grid-row: 1; }
+}
+@media (max-width: 640px) {
+  .tabs { padding: 0 16px; gap: 20px; }
+  .finding-group { padding-inline: 16px; }
+  .finding { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .severity { display: flex; align-items: center; gap: 10px; }
+  .severity i { margin-top: 0; }
+  .notice, .file-tabs { margin-inline: 0; padding-inline: 16px; }
+  .sheet { padding: 16px; }
+  .decision { bottom: 0; margin-inline: -16px; border-radius: 8px 8px 0 0; padding: 12px 16px; }
+  .decision .button { flex: 1 1 auto; }
+  /* The Validator station already says this; the bar must leave room to read the page. */
+  .decision-summary { display: none; }
+}

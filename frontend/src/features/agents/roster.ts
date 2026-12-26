@@ -1,4 +1,4 @@
-import type { RunEvent, RunRecord } from '../../types'
+import type { ReviewDecision, RunEvent, RunRecord } from '../../types'
 
 export type AgentId = 'architect' | 'security' | 'developer' | 'validator' | 'reviewer'
 
@@ -8,9 +8,7 @@ export type AgentState = 'idle' | 'working' | 'done' | 'attention' | 'failed' | 
 export interface AgentDefinition {
   id: AgentId
   name: string
-  /** Two words under the name, in the present tense: what this agent is for. */
-  role: string
-  /** One sentence for the detail panel. */
+  /** One sentence, shown before a run reaches this agent and in the detail panel. */
   purpose: string
   /** What it hands to the next agent, written on the connector. */
   handoff: string
@@ -46,36 +44,31 @@ export const AGENTS: readonly AgentDefinition[] = [
   {
     id: 'architect',
     name: 'Architect',
-    role: 'surveys',
-    purpose: 'Works out what kind of repository this is',
+    purpose: 'Reads the repository and lists its files and dependencies',
     handoff: 'files',
   },
   {
     id: 'security',
     name: 'Security',
-    role: 'investigates',
-    purpose: 'Runs every scanner and merges what they find',
+    purpose: 'Runs the scanners and merges what they find',
     handoff: 'findings',
   },
   {
     id: 'developer',
     name: 'Developer',
-    role: 'writes the fix',
-    purpose: 'Writes the patch and applies it',
+    purpose: 'Writes a patch and applies it to a separate copy',
     handoff: 'patch',
   },
   {
     id: 'validator',
     name: 'Validator',
-    role: 'checks the work',
-    purpose: 'Decides whether the patch is safe to ship',
+    purpose: 'Runs the checks before and after the patch, then scans again',
     handoff: 'verdict',
   },
   {
     id: 'reviewer',
     name: 'Reviewer',
-    role: 'that is you',
-    purpose: 'That is you — the graph pauses here',
+    purpose: 'You. The run pauses here until you decide',
     handoff: '',
   },
 ]
@@ -139,7 +132,9 @@ function resolveState({ run, events, life, live }: Context, id: AgentId): AgentS
   if (events.length === 0) return 'idle'
 
   if (id === 'reviewer') {
-    if (life.pending) return run.status === 'awaiting_review' ? 'waiting' : 'working'
+    // A pending review waits on a person, in a replay too. If the run ended meanwhile
+    // (it was stopped), nobody is being waited for any more.
+    if (life.pending) return live || run.status === 'awaiting_review' ? 'waiting' : 'attention'
     return run.metrics?.review_decision === 'reject' ? 'attention' : 'done'
   }
 
@@ -155,7 +150,7 @@ function resolveState({ run, events, life, live }: Context, id: AgentId): AgentS
     }
   }
   // Started, never completed, and nothing is running: say so rather than showing it busy.
-  if (life.pending) return 'attention'
+  if (life.pending) return run.status === 'failed' ? 'failed' : 'attention'
   if (events.some((event) => event.level === 'error')) return 'failed'
   if (events.some((event) => event.level === 'warning')) return 'attention'
   return 'done'
@@ -170,7 +165,7 @@ function architect({ run, events, life }: Context): Partial<AgentSnapshot> {
   const steps = files.map((file) => ({
     ok: null,
     label: file.path,
-    detail: `${file.size} bytes${file.language ? ` · ${file.language}` : ''}`,
+    detail: `${file.size} bytes${file.language ? `, ${file.language}` : ''}`,
   }))
   if (done?.level === 'error') {
     // Not a Python repository: nothing downstream ran, and it must not read as clean.
@@ -253,7 +248,7 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
             (found.length === 0
               ? `The other ${plural(workedScanners, 'scanner')} found nothing, which is not the same as clean.`
               : `The others found ${plural(found.length, 'problem')}` +
-                (high > 0 ? ` — ${high} of them high severity.` : '.')),
+                (high > 0 ? `, ${high} of high severity.` : '.')),
       steps,
       verdict: {
         tone: 'bad',
@@ -271,7 +266,7 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
       found.length === 0
         ? `Ran ${plural(steps.length, 'scanner')} and found nothing to fix.`
         : `Ran ${plural(steps.length, 'scanner')}. Found ${plural(found.length, 'problem')}` +
-          (high > 0 ? ` — ${high} of them high severity.` : '.'),
+          (high > 0 ? `, ${high} of high severity.` : '.'),
     steps,
     verdict:
       selected === null
@@ -288,7 +283,10 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
 }
 
 function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
-  const attempts = events.filter((event) => event.event_type === 'patch')
+  // Older runs announced a reverted patch as a `patch` event; that is not an attempt.
+  const attempts = events.filter(
+    (event) => event.event_type === 'patch' && event.payload.reverted !== true,
+  )
   const steps: AgentStep[] = attempts.map((event) => {
     const attempt = num(event.payload, 'attempt')
     const reason = str(event.payload, 'reason')
@@ -316,7 +314,9 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
     headline =
       rejected > 0
         ? `Took ${plural(attempts.length, 'attempt')} — ${rejected} came back as a diff that would not apply. Patched ${plural(run.patch.changed_files.length, 'file')}.`
-        : `Patched ${plural(run.patch.changed_files.length, 'file')} first time.`
+        : attempts.length > 1
+          ? `Patched ${plural(run.patch.changed_files.length, 'file')} on attempt ${attempts.length}. ${attempts.length === 2 ? 'The first was' : `The first ${attempts.length - 1} were`} sent back.`
+          : `Patched ${plural(run.patch.changed_files.length, 'file')} first time.`
   } else if (attempts.length > 0) {
     headline = `Tried ${plural(attempts.length, 'time')}. No usable patch came back.`
   }
@@ -349,7 +349,7 @@ function validator({ run, life }: Context): Partial<AgentSnapshot> {
     stateLabel: run.validation.passed ? 'all clear' : 'blocked',
     headline: run.validation.passed
       ? `All ${plural(commands.length, 'check')} passed. The patch is safe to ship.`
-      : `Ran ${plural(commands.length, 'gate')}. ${failed} failed.`,
+      : `Ran ${plural(commands.length, 'check')}. ${failed} failed.`,
     steps: commands.map((command) => ({
       ok: command.return_code === 0,
       label: describeCommand(command.argv),
@@ -365,7 +365,19 @@ function validator({ run, life }: Context): Partial<AgentSnapshot> {
   }
 }
 
-function reviewer({ run, life }: Context): Partial<AgentSnapshot> {
+const DECISION_LABEL: Record<ReviewDecision, string> = {
+  approve: 'approved',
+  reject: 'rejected',
+  regenerate: 'sent back',
+}
+
+const DECISION_HEADLINE: Record<ReviewDecision, string> = {
+  approve: 'You approved this patch.',
+  reject: 'You rejected this patch.',
+  regenerate: 'You sent this patch back for another attempt.',
+}
+
+function reviewer({ run, life, live }: Context): Partial<AgentSnapshot> {
   if (life.pending && run.status === 'awaiting_review' && run.review) {
     return {
       stateLabel: 'your turn',
@@ -389,11 +401,15 @@ function reviewer({ run, life }: Context): Partial<AgentSnapshot> {
       },
     }
   }
+  // Replay: the run record already holds the decision, but this event stream does not yet.
+  if (life.pending) {
+    return { stateLabel: live ? 'your turn' : 'no decision', headline: 'The patch waits for a decision.' }
+  }
   const decision = run.metrics?.review_decision ?? null
   return {
-    stateLabel: decision ?? 'not reached',
+    stateLabel: decision ? DECISION_LABEL[decision] : 'not reached',
     headline: decision
-      ? `You chose to ${decision} this patch.`
+      ? DECISION_HEADLINE[decision]
       : 'Everything is parked until you decide.',
     steps: [],
   }
@@ -405,6 +421,21 @@ export function describeCommand(argv: string[]): string {
   if (moduleIndex >= 0 && argv[moduleIndex + 1]) return argv.slice(moduleIndex + 1).join(' ')
   const [head, ...rest] = argv
   return [head?.split('/').pop() ?? '', ...rest].join(' ').trim()
+}
+
+/**
+ * The run ended while this agent was still working. Its in-progress sentence ("asking the
+ * model…") would claim work that is no longer happening, so the reason replaces it.
+ */
+function interrupted({ run, life, live }: Context, id: AgentId): Partial<AgentSnapshot> {
+  if (live || life.finished || !life.pending || id === 'reviewer') return {}
+  if (run.status === 'failed') {
+    return { stateLabel: 'failed here', headline: run.error ?? 'The run failed at this step.' }
+  }
+  if (run.status === 'cancelled') {
+    return { stateLabel: 'stopped here', headline: 'The run was stopped during this step.' }
+  }
+  return {}
 }
 
 const BUILDERS: Record<AgentId, (context: Context) => Partial<AgentSnapshot>> = {
@@ -464,7 +495,7 @@ export function buildRoster(
     // has not come, which is exactly what a replay makes visible.
     if (mine.length === 0) return { definition, ...EMPTY }
     const context: Context = { run, events: mine, life: lifecycleOf(mine, live), live }
-    const built = BUILDERS[definition.id](context)
+    const built = { ...BUILDERS[definition.id](context), ...interrupted(context, definition.id) }
     const durationMs = durations.get(definition.id) ?? null
     const counts = definition.id !== 'reviewer' && durationMs !== null && workMs > 0
     return {

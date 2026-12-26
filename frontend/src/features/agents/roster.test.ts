@@ -303,6 +303,63 @@ describe('buildRoster', () => {
     expect(developer?.steps.map((step) => step.ok)).toEqual([false, true])
   })
 
+  it('does not reveal the decision while a replay still waits for it', () => {
+    const events = [event({ agent: 'reviewer', event_type: 'agent_started' })]
+    const decided = record({
+      status: 'completed',
+      metrics: { review_decision: 'approve' } as RunRecord['metrics'],
+    })
+    const replayed = buildRoster(decided, events, true).at(-1)
+    expect(replayed?.state).toBe('waiting')
+    expect(replayed?.headline).not.toMatch(/approve/i)
+  })
+
+  it('does not keep waiting for a decision on a stopped run', () => {
+    const events = [event({ agent: 'reviewer', event_type: 'agent_started' })]
+    const reviewer = buildRoster(record({ status: 'cancelled' }), events, false).at(-1)
+    expect(reviewer?.state).toBe('attention')
+    expect(reviewer?.stateLabel).toBe('no decision')
+  })
+
+  it('gives the reason instead of a progress message when the run failed mid-step', () => {
+    const roster = buildRoster(
+      record({ status: 'failed', error: 'ConnectError: All connection attempts failed' }),
+      [event({ agent: 'developer', event_type: 'agent_started' })],
+      false,
+    )
+    const developer = roster.find((snapshot) => snapshot.definition.id === 'developer')
+    expect(developer?.state).toBe('failed')
+    expect(developer?.stateLabel).toBe('failed here')
+    expect(developer?.headline).toContain('ConnectError')
+  })
+
+  it('does not claim a first-time patch when validation sent earlier ones back', () => {
+    const patch = {
+      unified_diff: '',
+      changed_files: ['app.py'],
+      finding_ids: [],
+      explanation: 'x',
+      validation_commands: [],
+      edits: [],
+    }
+    const roster = buildRoster(
+      record({ status: 'awaiting_review', patch }),
+      [
+        event({ agent: 'developer', event_type: 'agent_started' }),
+        event({ agent: 'developer', event_type: 'patch', payload: { attempt: 1 } }),
+        event({ agent: 'developer', event_type: 'agent_completed' }),
+        event({ agent: 'developer', event_type: 'agent_started' }),
+        event({ agent: 'developer', event_type: 'patch', payload: { attempt: 2, reverted: true } }),
+        event({ agent: 'developer', event_type: 'patch', payload: { attempt: 2 } }),
+        event({ agent: 'developer', event_type: 'agent_completed' }),
+      ],
+      false,
+    )
+    const developer = roster.find((snapshot) => snapshot.definition.id === 'developer')
+    expect(developer?.headline).toContain('on attempt 2')
+    expect(developer?.stateLabel).toBe('2 attempts')
+  })
+
   it('gives each agent a share of the run so the strip shows where the time went', () => {
     clock = 0
     const events = [

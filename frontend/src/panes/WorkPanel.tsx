@@ -1,17 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Code2, FileDiff, ShieldAlert } from 'lucide-react'
 import { DiffViewer } from '../features/patch/DiffViewer'
 import { FindingCard } from '../features/findings/FindingCard'
-import type { RunRecord } from '../types'
+import { SEVERITY } from '../features/findings/severity'
+import type { Finding, RunRecord } from '../types'
 
 type Tab = 'findings' | 'patch'
 
-/**
- * The run's deliverable: what was found, and what was changed.
- *
- * The tab is deliberately *not* switched when a patch arrives. Moving the view out from
- * under someone mid-read is how the previous build lost their place.
- */
 function failedScanners(run: RunRecord): string {
   return (
     run.scanners
@@ -21,14 +15,39 @@ function failedScanners(run: RunRecord): string {
   )
 }
 
+function FindingGroup({ title, note, findings }: { title: string; note: string; findings: Finding[] }) {
+  if (findings.length === 0) return null
+  return (
+    <section className="finding-group">
+      <header>
+        <h2 className="sign">
+          {title} <span className="num quiet font-medium">{findings.length}</span>
+        </h2>
+        <p className="quiet text-[15px]">{note}</p>
+      </header>
+      {[...findings]
+        .sort((a, b) => SEVERITY[b.severity].level - SEVERITY[a.severity].level)
+        .map((finding) => (
+          <FindingCard key={finding.id} finding={finding} />
+        ))}
+    </section>
+  )
+}
+
+/**
+ * The run's deliverable: what was found, and what was changed.
+ *
+ * The tab is deliberately *not* switched when a patch arrives. Moving the view out from
+ * under someone mid-read is how an earlier build lost their place.
+ */
 export function WorkPanel({
   run,
   ownedFindingIds,
 }: {
-  run: RunRecord | null
+  run: RunRecord
   ownedFindingIds: ReadonlySet<string>
 }) {
-  const changedFiles = useMemo(() => run?.patch?.changed_files ?? [], [run?.patch])
+  const changedFiles = useMemo(() => run.patch?.changed_files ?? [], [run.patch])
   const [tab, setTab] = useState<Tab>('findings')
   const [activeFile, setActiveFile] = useState<string | null>(null)
 
@@ -39,136 +58,107 @@ export function WorkPanel({
   }, [changedFiles])
 
   // A new run starts on findings again; within one run the choice is the reader's.
-  useEffect(() => setTab('findings'), [run?.id])
+  useEffect(() => setTab('findings'), [run.id])
 
-  if (!run) {
-    return (
-      <div className="flex flex-1 flex-col">
-        <div className="bar h-11 px-4">
-          <span className="label">Work</span>
-        </div>
-        <div className="empty">Start a scan to see what the team finds and changes.</div>
-      </div>
-    )
-  }
-
-  const showDiff = tab === 'patch' && activeFile !== null
+  const owned = run.findings.filter((finding) => ownedFindingIds.has(finding.id))
+  const manual = run.findings.filter((finding) => !ownedFindingIds.has(finding.id))
+  const triaged = ownedFindingIds.size > 0 || run.status === 'completed'
 
   return (
-    <div className="flex min-w-0 flex-col">
-      <div className="bar stick-sub h-11 justify-between px-4" style={{ background: 'var(--pane)' }}>
-        <div className="flex gap-1" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'findings'}
-            onClick={() => setTab('findings')}
-            className={`tab ${tab === 'findings' ? 'tab-active' : ''}`}
-          >
-            <ShieldAlert size={14} /> What was found
-            <span className="tab-count">{run.findings.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'patch'}
-            disabled={changedFiles.length === 0}
-            onClick={() => setTab('patch')}
-            className={`tab ${tab === 'patch' ? 'tab-active' : ''}`}
-          >
-            <FileDiff size={14} /> What was changed
-            <span className="tab-count">
-              {changedFiles.length === 0 ? 'none' : `${changedFiles.length} file`}
+    <section className="plate min-w-0">
+      <div className="tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={tab === 'findings'}
+          onClick={() => setTab('findings')}
+        >
+          Findings <span className="num">{run.findings.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={tab === 'patch'}
+          onClick={() => setTab('patch')}
+        >
+          Patch{' '}
+          {changedFiles.length > 0 && (
+            <span className="num">
+              {changedFiles.length} {changedFiles.length === 1 ? 'file' : 'files'}
             </span>
-          </button>
-        </div>
-        <span className="mono truncate text-[11px]" style={{ color: 'var(--ghost)' }}>
-          {run.repository_url}
-        </span>
+          )}
+        </button>
       </div>
 
       {tab === 'findings' ? (
         <div>
           {run.scan_complete === false && (
-            <div className="empty" role="status" style={{ color: 'var(--fail)' }}>
+            <p className="notice notice-stop" role="status">
               Scan incomplete: {failedScanners(run)} failed. Findings from{' '}
-              {run.scanners.filter((item) => !item.ok).length === 1 ? 'it' : 'them'} are missing,
-              so this list is not a complete result.
-            </div>
+              {run.scanners.filter((item) => !item.ok).length === 1 ? 'it' : 'them'} are missing, so
+              this list is not a complete result.
+            </p>
           )}
           {run.findings.length === 0 ? (
-            <div className="empty">
+            <p className="empty">
               {run.scan_complete === false
                 ? 'The scanners that did finish reported nothing.'
                 : run.status === 'completed'
-                  ? 'Scan completed with no reportable security findings.'
-                  : 'Bandit, Semgrep and OSV results merge here.'}
-            </div>
+                  ? 'The scan finished and found no security problems.'
+                  : 'Findings appear here when the scanners finish.'}
+            </p>
+          ) : triaged ? (
+            <>
+              <FindingGroup
+                title="Handed to the Developer"
+                note="OROD tries to fix these automatically."
+                findings={owned}
+              />
+              <FindingGroup
+                title="Left for you"
+                note="There is no safe automatic fix for these."
+                findings={manual}
+              />
+            </>
           ) : (
-            <div className="flex flex-col gap-2 p-3.5">
-              {run.findings.map((finding) => (
-                <FindingCard
-                  key={finding.id}
-                  finding={finding}
-                  owned={ownedFindingIds.has(finding.id)}
-                />
-              ))}
-            </div>
+            <FindingGroup
+              title="Found so far"
+              note="The Security agent has not sorted these yet."
+              findings={run.findings}
+            />
           )}
         </div>
+      ) : activeFile === null ? (
+        <p className="empty">
+          {run.status === 'queued' || run.status === 'running'
+            ? 'The patch appears here once the Developer has written one.'
+            : 'This run did not produce a patch.'}
+        </p>
       ) : (
         <div>
           {run.patch?.explanation && (
-            <div
-              className="flex shrink-0 gap-3 border-b p-3.5 divider"
-              style={{ background: 'var(--raise)' }}
-            >
-              <span
-                className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full"
-                style={{
-                  background: 'var(--raise-2)',
-                  boxShadow: 'inset 0 0 0 1.5px var(--id-developer)',
-                  color: 'var(--id-developer)',
-                }}
-              >
-                <Code2 size={12} />
-              </span>
-              <p className="text-[12.5px] leading-[1.6]" style={{ color: 'var(--muted)' }}>
-                <b className="font-medium" style={{ color: 'var(--text)' }}>
-                  Developer:
-                </b>{' '}
-                “{run.patch.explanation}”
-              </p>
-            </div>
+            <p className="max-w-[80ch] px-[22px] pt-5">{run.patch.explanation}</p>
           )}
-
           {changedFiles.length > 1 && (
-            <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b px-3.5 py-2 divider">
+            <div className="file-tabs">
               {changedFiles.map((file) => (
                 <button
                   key={file}
                   type="button"
+                  className="file-tab"
+                  aria-pressed={file === activeFile}
                   onClick={() => setActiveFile(file)}
-                  className="mono shrink-0 rounded-md px-2.5 py-1 text-[11.5px] transition"
-                  style={
-                    file === activeFile
-                      ? { background: 'var(--raise-2)', color: 'var(--text)' }
-                      : { color: 'var(--faint)' }
-                  }
                 >
                   {file}
                 </button>
               ))}
             </div>
           )}
-
-          {showDiff ? (
-            <DiffViewer runId={run.id} path={activeFile} />
-          ) : (
-            <div className="empty">No patch was produced for this run.</div>
-          )}
+          <DiffViewer runId={run.id} path={activeFile} patch={run.patch?.unified_diff ?? ''} />
         </div>
       )}
-    </div>
+    </section>
   )
 }
