@@ -1,55 +1,191 @@
 # OROD — Autonomous Refactoring and Code Security Team
 
+[![CI](https://github.com/OmerCN1/orod-security-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/OmerCN1/orod-security-lab/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Local first](https://img.shields.io/badge/LLM-Ollama%20(local)-000000)
 ![Draft PRs only](https://img.shields.io/badge/publishing-draft%20PRs%20only-2ea44f)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-OROD is a local-first, multi-agent LangGraph application that inspects a Python
-repository, consolidates the security findings from several scanners, writes a fix,
-proves the fix in validation and, only after your approval, opens a **draft** pull request.
+![A scan of a sample repository, from the first finding to an approved draft pull request](docs/media/orod-demo.webp)
 
-Everything runs on your machine: the model is served by Ollama, state lives in SQLite,
-and advisory context is cached in Chroma. OROD never merges, never force-pushes and
-never passes model output to a shell.
+*The real dashboard with sample data; the repository, findings and timings are made up.*
 
-- **Deterministic detection.** Bandit, Ruff, Semgrep and a built-in Python scanner find
-  code issues; dependencies are matched against OSV by exact package and version.
-  Embeddings only pick advisory context for prompts; they never decide whether a package
-  is vulnerable.
-- **Dependency upgrades from OSV data.** A vulnerable pin moves to the smallest release
-  that clears its advisories, taken from OSV's own fixed versions, and the post-patch OSV
-  lookup confirms it.
-- **Patches from structured edits.** The model returns search/replace edits, not diffs.
-  OROD applies them to the real workspace files and renders the diff itself, so each
-  proposal passes the same path, size and file-type checks.
-- **Validation compared with the base revision.** compileall, Ruff and pytest run before
-  and after the patch. A patch fails only if it breaks something that worked before, or
-  adds a high or critical finding.
-- **A human decides.** The graph pauses before publishing. You approve, reject or ask for
-  a new patch with feedback, and approval is refused for any patch that did not pass validation.
-- **Measured, not assumed.** A corpus of 21 controlled vulnerability cases goes through
-  the real pipeline, and CI fails if the deterministic result gets worse.
+OROD is a team of agents that finds security problems in a Python repository, writes the
+fix, proves the fix against the original code and, only after you approve it, opens a
+**draft** pull request. It is built on LangGraph and runs a local model through Ollama.
+
+The model is one part of a mostly deterministic pipeline. Scanners decide what is
+vulnerable, OROD builds the diff, validation decides whether a patch is acceptable, and a
+person decides whether it is published. The model only writes code edits.
+
+With a local model (`qwen2.5-coder:14b`), OROD produces a validated fix for **15 of the 17
+fixable cases** in its own test corpus, with no regressions. See [Evaluation](#evaluation).
+
+## Contents
+
+- [What makes it different](#what-makes-it-different)
+- [How a run works](#how-a-run-works)
+- [The dashboard](#the-dashboard)
+- [Under the hood](#under-the-hood): [detection](#detection), [retrieval](#where-rag-fits), [patches](#patches), [validation](#validation), [review and publishing](#review-and-publishing)
+- [Architecture](#architecture) and [technology](#technology)
+- [Evaluation](#evaluation)
+- [Quick start](#quick-start)
+- [API](#api) and [configuration](#configuration)
+- [Security boundary](#security-boundary)
+- [Development](#development)
+- [Current limitations](#current-limitations)
+
+## What makes it different
+
+- **Detection is deterministic.** Bandit, Semgrep and a built-in AST scanner find code
+  issues. Dependencies are matched against OSV by exact package and version. The model
+  never decides whether something is vulnerable.
+- **The model never writes a diff.** It returns search/replace edits. OROD applies them to
+  the real files and renders the diff itself. On the corpus this change alone raised the
+  auto-fix rate from 1/16 to 11/16 ([ADR 0010](docs/decisions/0010-structured-edits-instead-of-model-diffs.md)).
+- **A patch is compared with the original code.** The same checks run before and after it.
+  A repository that already has failing tests can still be fixed, but a patch may not
+  break anything that worked.
+- **A failed scan is never reported as clean.** Each scanner's outcome is recorded, and a
+  run with a missing scanner is shown as incomplete.
+- **A person decides.** The graph pauses before publishing. Approval is refused for a patch
+  that did not pass validation, once in the API and again in the graph.
+- **It is measured.** 21 controlled cases go through the real pipeline, and CI fails if the
+  deterministic result gets worse.
 
 ## How a run works
 
+```mermaid
+flowchart LR
+  A["Architect"] -->|files| S["Security"]
+  S -->|selected findings| D["Developer"]
+  S -->|nothing to fix| E["Run ends"]
+  D -->|patch| V["Validator"]
+  V -->|"failed, one repair left"| D
+  V -->|verdict| R{"Reviewer: you"}
+  R -->|send back with a note| D
+  R -->|"approve, if validation passed"| P["Draft PR"]
+  R -->|reject| E
+```
+
 | Stage | Agent | What it does |
 |---|---|---|
-| 1 | **Architect** | Clones or prepares the repository, builds a file inventory and stops a repository that contains no Python. |
-| 2 | **Security** | Runs the code scanners and OSV, deduplicates findings and records any scanner that failed, so a partial scan never reads as "all clear". |
-| 3 | **Developer** | Picks the findings to fix. Code findings go to the configured model for structured edits, or to a deterministic codemod when one covers them all. Vulnerable pins are moved to a fixed release deterministically. |
-| 4 | **Validator** | Runs the checks on the base revision and on the patch, rescans for new high or critical findings and asks the developer for a repair when needed. |
-| 5 | **Reviewer** | Pauses for your decision when `OROD_REQUIRE_HUMAN_APPROVAL` is set: approve, reject or regenerate with feedback. |
+| 1 | **Architect** | Clones or prepares the repository, lists its files and dependencies, and stops a repository that contains no Python. |
+| 2 | **Security** | Runs the code scanners and OSV, removes duplicate findings, and separates what can be fixed automatically from what needs a person. |
+| 3 | **Developer** | Asks the model for edits to the code findings and moves vulnerable pins to a fixed release. |
+| 4 | **Validator** | Compares the patch with the original revision and scans again. A failed patch goes back to the Developer once. |
+| 5 | **Reviewer** | You. Approve, reject, or send the patch back with a note. |
 | 6 | **Publish** | Commits only if the working tree still matches the validated diff exactly, then opens a draft PR through GitHub CLI. |
 
-Every attempt, whether a repair or a regeneration, starts again from the base revision.
-The stored diff is always one attempt, and the PR contains exactly what was validated.
+Every attempt starts again from the original revision, whether it is an automatic repair or
+one you asked for. The stored diff is always exactly one attempt, and the pull request
+contains exactly what was validated.
+
+## The dashboard
+
+![The review step in the dark theme, with sample data](docs/media/orod-review-dark.webp)
+
+The interface is drawn like a railway signal panel. A patch travels along a line of five
+stations and cannot reach the pull request until the signals are clear.
+
+- **Run line.** Each agent is a station that shows its state, a sentence about what it did
+  and how long it took. The bar before the last stop is red while validation blocks the
+  patch and amber while it waits for you. A patch that was sent back is drawn as an arc.
+- **Findings.** Grouped into those handed to the Developer and those left for you, with the
+  flagged source lines, severity, CWE, fixed versions, advice and references.
+- **Patch.** A side-by-side diff for each changed file, with the explanation.
+- **Agent details.** Every scanner, attempt and check, plus the raw event log.
+- **Decision bar.** Approve, send back or reject. Approve is locked, with the reason, when
+  validation failed.
+- **Replay.** Any finished run can be played again from its recorded events.
+
+Colour is used only for state, and every state also has an icon. There are light and dark
+themes and a phone layout. Fonts are bundled, so the page loads nothing from other sites.
+
+## Under the hood
+
+### Detection
+
+| Source | What it finds | Notes |
+|---|---|---|
+| Built-in scanner | `shell=True` and `eval` calls | Reads the Python syntax tree, needs nothing installed |
+| [Bandit](https://bandit.readthedocs.io) | Common Python security problems | Runs on a filtered copy of the repository |
+| [Semgrep](https://semgrep.dev) | The `p/python` rule set | Rules are downloaded, metrics are off, skipped for demo repositories |
+| [OSV](https://osv.dev) | Known vulnerable dependencies | Exact package and version lookup |
+
+Findings that several scanners report are merged. The routing policy then selects what may
+be fixed automatically. For example, Bandit's `assert` (B101) and weak random (B311)
+findings are reported but left for a person, because a safe rewrite depends on intent.
+
+### Where RAG fits
+
+OROD uses retrieval, but only as supporting context:
+
+1. OSV returns the advisories that match the repository's exact dependency versions.
+2. Each advisory is embedded with `nomic-embed-text` and stored in a local Chroma index.
+3. For each code finding, the two closest advisories are retrieved by cosine similarity.
+4. They are added to that finding in the Developer's prompt and shown in the dashboard.
+
+Retrieval runs only when the current scan indexed at least one advisory, and a failed
+embedding or search leaves the context empty instead of failing the run. Similar text is
+not evidence, so retrieval never adds, removes or ranks a finding.
+
+### Patches
+
+For a code finding, the model returns edits such as this one:
+
+```json
+{
+  "path": "app.py",
+  "search": "    return eval(text)",
+  "replace": "    return ast.literal_eval(text)"
+}
+```
+
+The `search` text must occur exactly once in the file, otherwise the proposal is rejected.
+OROD applies the edits, renders the unified diff and checks its paths, size and file types.
+The diff may only touch existing text files.
+
+Dependencies do not use the model. OROD moves an exact pin to the smallest release that
+clears all of its selected advisories, taken from OSV's own fixed versions, and adds that
+change to the same patch
+([ADR 0012](docs/decisions/0012-deterministic-dependency-remediation.md)).
+
+If a repair is needed, the model is told what its previous attempt changed and what
+validation reported. Your note for a sent-back patch goes to the same place, marked as
+reviewer feedback.
+
+### Validation
+
+A patch passes only if all of these hold:
+
+| Check | Fails when the patch |
+|---|---|
+| `compileall` | adds a file that does not compile |
+| Ruff (`F` rules) | adds an error such as an undefined name or unused import |
+| pytest | adds a failing test, or fewer tests pass than before |
+| Second scan | leaves a selected finding in place, or adds a high or critical one |
+
+Failures that were already there are counted and reported, not blamed on the patch. If
+pytest finds no tests, the result says so instead of looking like a pass. For GitHub
+repositories these checks run in an offline container
+([ADR 0009](docs/decisions/0009-baseline-aware-validation-and-scan-completeness.md)).
+
+### Review and publishing
+
+The run pauses at a LangGraph interrupt. Its checkpoint is in SQLite, so a paused run
+survives a restart of the backend.
+
+After approval, OROD creates the branch `orod/security-<run id>`, commits the validated
+diff, pushes it and opens a draft pull request. It has no code path that merges or
+force-pushes. Publishing is off by default, and demo repositories never open a pull request.
 
 ## Architecture
 
 The code follows a ports-and-adapters layout. Dependencies point
 `API -> Application -> Domain/Ports <- Adapters`, and each agent is an `AgentPlugin` that
-returns a LangGraph subgraph.
+returns a LangGraph subgraph. The domain does not import FastAPI, Chroma, Ollama or the
+GitHub CLI, so each of them can be replaced or faked in a test.
 
 ```mermaid
 flowchart TD
@@ -169,22 +305,35 @@ class node_run_store,node_storage_ports,node_advisory_store,node_github_service,
 
 | Layer | Key modules |
 |---|---|
-| Dashboard | [`App.tsx`](frontend/src/App.tsx), [`useRun.ts`](frontend/src/features/runs/useRun.ts), [`useReplay.ts`](frontend/src/features/runs/useReplay.ts), [`client.ts`](frontend/src/api/client.ts) |
+| Dashboard | [`App.tsx`](frontend/src/App.tsx), [`useRun.ts`](frontend/src/features/runs/useRun.ts), [`useReplay.ts`](frontend/src/features/runs/useReplay.ts), [`RunLine.tsx`](frontend/src/features/agents/RunLine.tsx), [`client.ts`](frontend/src/api/client.ts) |
 | API and runs | [`runs.py`](backend/src/orod/api/routes/runs.py), [`run_analysis.py`](backend/src/orod/application/run_analysis.py), [`stream_events.py`](backend/src/orod/application/stream_events.py), [`sync_vulnerabilities.py`](backend/src/orod/application/sync_vulnerabilities.py) |
 | Agent workflow | [`builder.py`](backend/src/orod/graph/builder.py), [`routing.py`](backend/src/orod/graph/routing.py), [`agents/`](backend/src/orod/agents) |
 | Adapters | [`scanners/`](backend/src/orod/adapters/scanners), [`llm/`](backend/src/orod/adapters/llm), [`repository/`](backend/src/orod/adapters/repository), [`github/cli.py`](backend/src/orod/adapters/github/cli.py) |
 | State | [`sqlite.py`](backend/src/orod/adapters/persistence/sqlite.py), [`chroma.py`](backend/src/orod/adapters/vector/chroma.py), [`ports/storage.py`](backend/src/orod/ports/storage.py) |
 
-Each run uses its UUID as the LangGraph `thread_id`. Checkpoints go to SQLite, and
-application events carry a per-run sequence number, so the dashboard can reconnect to
-the SSE stream with `Last-Event-ID` or replay a finished run. More detail is in
+Each run uses its UUID as the LangGraph `thread_id`. Checkpoints go to SQLite. Application
+events are stored separately with a sequence number per run, so the dashboard can reconnect
+to the event stream or replay a finished run. More detail is in
 [`docs/architecture.md`](docs/architecture.md).
+
+### Technology
+
+| Area | Used for it |
+|---|---|
+| Agent workflow | LangGraph with SQLite checkpoints |
+| Models | Ollama (local) or Anthropic, behind one interface and one shared prompt |
+| Retrieval | Chroma and `nomic-embed-text` |
+| Security data | Bandit, Semgrep, OSV |
+| Backend | Python 3.12, FastAPI, Pydantic, server-sent events |
+| Frontend | React 19, TypeScript, Tailwind CSS, Vite |
+| Isolation | Docker |
+| Quality | pytest, mypy, Ruff, Vitest, ESLint, GitHub Actions |
 
 ## Evaluation
 
-OROD is measured against a controlled vulnerability corpus. 21 hermetic cases (each with
-a known vulnerability, an expected finding and an expected outcome) are run through the
-real agent pipeline; detection, remediation, policy compliance, latency and cost are reported.
+OROD is measured against a controlled corpus of 21 small repositories. Each has a known
+vulnerability (or none), an expected finding and an expected outcome, and goes through the
+real agent pipeline.
 
 <!-- EVAL_TABLE_START -->
 
@@ -196,29 +345,39 @@ real agent pipeline; detection, remediation, policy compliance, latency and cost
 <!-- EVAL_TABLE_END -->
 
 - **Auto-fix rate** counts the 17 cases that expect a validated patch.
-- **Policy** counts cases where the pipeline should decline and leave the decision to a human.
+- **Patch validity** is the share of proposed patches that could be applied.
+- **Policy** counts cases where the pipeline should decline and leave the decision to a person.
 - **Regressions** counts patches that introduced a new high or critical finding.
-- The **`deterministic-baseline`** row shows what the codemods achieve with no model.
-  Subtract it from a model row to see what the model adds.
+- The **`deterministic-baseline`** row shows what OROD fixes with no model. Subtract it from
+  a model row to see what the model adds.
+
+The local model fixed SQL injection, shell injection, `eval`/`exec`, unsafe `pickle` and YAML
+loading, disabled TLS checks, weak hashes and more. It failed two cases: a hardcoded password,
+where its patch did not import `os` correctly, and a hardcoded temporary path, where it
+broke a test. Validation refused both patches.
+
+These numbers describe small, single-problem repositories. They show that the pipeline works
+and let models be compared; they do not predict the fix rate on a large codebase.
 
 ```bash
-make eval                                     # deterministic codemod baseline
-make eval MODELS="--model qwen2.5-coder:14b"  # compare a model against the baseline
+make eval                                     # baseline without a model
+make eval MODELS="--model qwen2.5-coder:14b"  # compare a model with the baseline
 make eval-publish MODELS="--model qwen2.5-coder:14b"  # also refresh this table
 make eval-list                                # list the corpus
 ```
 
-Metric definitions, how the corpus is built and how to add a case are in
-[`docs/evals.md`](docs/evals.md). The latest published report, with per-case results, is
-[`docs/evals/latest.md`](docs/evals/latest.md).
+Metric definitions and how to add a case are in [`docs/evals.md`](docs/evals.md). The result
+of every case is in [`docs/evals/latest.md`](docs/evals/latest.md).
 
 ## Quick start
 
 **Requirements:** macOS or Linux, Python 3.12, [`uv`](https://docs.astral.sh/uv/),
-Node.js 22+, [Ollama](https://ollama.com), Git and GitHub CLI. Validating a GitHub
-repository also needs a running local Docker daemon.
+Node.js 22+, [Ollama](https://ollama.com), Git and
+[GitHub CLI](https://cli.github.com). Validating a GitHub repository also needs Docker.
 
 ```bash
+git clone https://github.com/OmerCN1/orod-security-lab.git
+cd orod-security-lab
 cp .env.example .env
 make install
 ollama pull qwen2.5-coder:14b
@@ -228,36 +387,62 @@ ollama pull nomic-embed-text
 Start the backend and the frontend in two terminals:
 
 ```bash
-make backend    # API on http://localhost:8000 (docs at /docs)
+make backend    # API on http://localhost:8000
+```
+
+```bash
 make frontend   # dashboard on http://localhost:5173
 ```
 
-Open the dashboard and press **Start scan**; the form already holds
-`demo://vulnerable-python`. This demo repository needs no network access and no GitHub account, and goes through the whole
-pipeline from analysis to the review step.
+Open the dashboard, tick **I trust this repository and allow its tests to run**, and press
+**Start scan**. The form already holds `demo://vulnerable-python`, a small repository that
+ships with OROD. It needs no GitHub account and goes all the way to the review step.
 
-### Scanning a real GitHub repository
+To try OROD without a model, set `OROD_USE_LLM=false` in `.env`. Only the built-in rewrites
+are used then, which is enough for the demo.
 
-1. Sign in with `gh auth login`. OROD publishes only to repositories you can push to.
-2. Set `OROD_ENABLE_GITHUB_PUBLISH=true` in `.env`.
-3. Build the isolated validation image once, and rebuild it after upgrading OROD:
+### Scanning a GitHub repository
+
+1. Sign in with `gh auth login`. OROD accepts only repositories you can push to.
+2. Set `OROD_ENABLE_GITHUB_PUBLISH=true` in `.env` if you want it to open draft PRs.
+3. Build the validation image once, and again after upgrading OROD:
 
    ```bash
    make validation-image
    ```
 
-4. In **New scan**, select **I trust this repository and allow its tests to run**.
+4. Enter the repository's HTTPS URL and tick the trust box.
 
-Test execution is off by default. Without that consent, analysis and patch proposals
-still work, but validation and publishing are blocked. Consent resets when you change
-the repository or close the dialog, and demos need it too.
+Without the trust box, OROD still scans and proposes a patch, but validation and publishing
+are blocked. Consent is cleared when you change the repository or close the dialog.
 
-### Using the API directly
+### Using a Claude model
 
-The API answers only loopback hosts and requires a bearer token. On first start the
-backend writes the token to `data/api-token` with mode 0600. The dashboard's dev server
-adds the token for you, so the browser never sees it. For `curl` or the `/docs` page,
-pass the file's contents yourself:
+Set `OROD_ANTHROPIC_API_KEY` and choose a `claude-*` model in the scan form, or make it the
+default with `OROD_CHAT_MODEL`. The findings and the affected source files are then sent to
+Anthropic. No Claude result has been published in the evaluation yet.
+
+### Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| "Ollama not available" in the header | Start Ollama and check `OROD_OLLAMA_BASE_URL` |
+| The model is "not available" in the scan form | Run `ollama pull` with the model's name |
+| "API not reachable" | Start the API with `make backend`, then reload |
+| Container validation unavailable | Start Docker and run `make validation-image` |
+| Scan incomplete | The Security station names the scanner that failed. Semgrep and OSV need internet access. |
+
+To check that Ollama returns structured output correctly:
+
+```bash
+cd backend && .venv/bin/python ../scripts/verify_ollama.py
+```
+
+## API
+
+The API answers only loopback hosts and requires a bearer token. On first start the backend
+writes the token to `data/api-token` with mode 0600. The dashboard's dev server adds it for
+you, so the browser never sees it. With `curl`, pass it yourself:
 
 ```bash
 curl -H "Authorization: Bearer $(cat data/api-token)" http://127.0.0.1:8000/api/v1/runs
@@ -267,83 +452,84 @@ curl -H "Authorization: Bearer $(cat data/api-token)" http://127.0.0.1:8000/api/
 |---|---|---|
 | `POST` | `/api/v1/runs` | Start a run |
 | `GET` | `/api/v1/runs`, `/api/v1/runs/{id}` | List runs or fetch one |
-| `GET` | `/api/v1/runs/{id}/events` | Server-sent event stream, resumable with `Last-Event-ID` |
-| `GET` | `/api/v1/runs/{id}/findings`, `/patch`, `/pull-request` | Run results |
-| `GET` | `/api/v1/runs/{id}/files`, `/files/content` | Browse the workspace |
+| `GET` | `/api/v1/runs/{id}/events` | Event stream, resumable with `Last-Event-ID` |
+| `GET` | `/api/v1/runs/{id}/findings`, `/patch`, `/pull-request` | Results of a run |
+| `GET` | `/api/v1/runs/{id}/files`, `/files/content` | Files in the workspace |
 | `POST` | `/api/v1/runs/{id}/review` | Approve, reject or regenerate a paused run |
-| `POST` | `/api/v1/runs/{id}/cancel` | Cancel a queued or running run |
+| `POST` | `/api/v1/runs/{id}/cancel` | Stop a run |
 | `POST` | `/api/v1/vulnerability-index/sync` | Refresh the OSV advisory index |
-| `GET` | `/api/v1/models` | List the available chat models |
+| `GET` | `/api/v1/models` | Models that can be chosen |
+| `GET` | `/api/v1/health` | State of the database, Chroma, Ollama, Git and GitHub |
 
-The full schema is in [`docs/api.md`](docs/api.md) and at `/docs`.
-
-To check that Ollama returns structured output correctly:
-
-```bash
-cd backend
-.venv/bin/python ../scripts/verify_ollama.py
-```
+The full description is in [`docs/api.md`](docs/api.md).
 
 ## Configuration
 
-All settings are environment variables with the `OROD_` prefix, read from `.env`. The
-most important ones are below; [`.env.example`](.env.example) lists them all.
+All settings are environment variables with the `OROD_` prefix, read from `.env`. These are
+the most important ones; [`.env.example`](.env.example) has more.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `OROD_CHAT_MODEL` | `qwen2.5-coder:14b` | Model used for patches. A `claude-*` model also needs `OROD_ANTHROPIC_API_KEY`. |
-| `OROD_EMBEDDING_MODEL` | `nomic-embed-text` | Embeddings used to pick advisory context |
-| `OROD_USE_LLM` | `true` | Set to `false` to use only the deterministic codemods |
-| `OROD_REQUIRE_HUMAN_APPROVAL` | `true` | Pause before publishing and wait for a review decision |
-| `OROD_ENABLE_GITHUB_PUBLISH` | `false` | Allow opening draft PRs on GitHub |
-| `OROD_VALIDATION_IMAGE` | `orod-validation:local` | Docker image used for GitHub validation |
-| `OROD_MAX_CONCURRENT_RUNS` | `2` | Runs beyond this limit wait in `queued` |
+| `OROD_CHAT_MODEL` | `qwen2.5-coder:14b` | Model that writes the edits |
+| `OROD_EMBEDDING_MODEL` | `nomic-embed-text` | Model that embeds advisories |
+| `OROD_OLLAMA_BASE_URL` | `http://localhost:11434` | Where Ollama runs |
+| `OROD_ANTHROPIC_API_KEY` | *(empty)* | Needed for `claude-*` models |
+| `OROD_USE_LLM` | `true` | `false` uses only the built-in rewrites |
+| `OROD_ENABLE_EXTERNAL_SCANNERS` | `true` | `false` turns Semgrep off |
+| `OROD_REQUIRE_HUMAN_APPROVAL` | `true` | Pause for a decision before publishing |
+| `OROD_ENABLE_GITHUB_PUBLISH` | `false` | Allow opening draft PRs |
+| `OROD_VALIDATION_IMAGE` | `orod-validation:local` | Image used to validate GitHub repositories |
+| `OROD_MAX_CONCURRENT_RUNS` | `2` | Further runs wait in a queue |
 | `OROD_MAX_DIFF_LINES` | `800` | Larger patches are rejected |
+| `OROD_MAX_FILE_BYTES` | `1000000` | Larger files are not read |
 | `OROD_API_TOKEN` | *(empty)* | Leave empty to use `data/api-token` |
 
-The patch provider is chosen by configuration, never by the repository URL. Demo
-repositories reach the configured model exactly like cloned ones, so the evaluation
-measures the model and not a fallback.
+> [!WARNING]
+> With `OROD_REQUIRE_HUMAN_APPROVAL=false`, a patch that passes validation is approved
+> automatically. If publishing is also on, a draft pull request opens without asking you.
 
 ## Security boundary
 
-- **Repository content is untrusted data.** It is never treated as instructions to the
-  agents. Reviewer feedback is delimited in the prompt and never becomes a command.
-- **Tests run only with explicit consent.** GitHub validation runs in an offline,
-  unprivileged container with a read-only root, resource limits and a filtered copy of
-  the repository. If Docker or the image fails, validation is blocked; there is no
-  fallback to the host. Dependencies are never installed from repository instructions;
-  repositories that need more than Python, pytest, Ruff and Bandit need an
-  operator-built image set with `OROD_VALIDATION_IMAGE`.
-- **Only validation is isolated.** Cloning, static analysis, OSV queries and publishing
-  still run on the host.
-- **Files are checked before use.** Symlinks, binary files, hidden secret files and
-  oversized diffs are rejected, and every workspace path is resolved and verified first.
-- **Publishing is gated.** A PR is opened only if validation passed and the patch added
-  no high or critical finding. The API and the graph routing both check this.
-  Publishing always creates a draft, with no automatic merge, no force-push and no
-  destructive Git cleanup.
-- **No shell for model output.** Commands use fixed executable and argument lists.
+**What leaves your machine.** Package names and versions go to OSV. Semgrep downloads its
+rules. GitHub is contacted to clone and publish. Source code is sent to a model provider
+only if you choose a Claude model.
 
-The threat model is in [`docs/threat-model.md`](docs/threat-model.md), and the
-trust and container decision is in
-[ADR 0005](docs/decisions/0005-explicit-trust-and-container-validation.md).
+**What protects your machine and repository:**
+
+- **Repository content is untrusted data.** It is marked as such in the prompt and never
+  treated as instructions. Model output is never passed to a shell; commands use fixed
+  programs and argument lists.
+- **Tests run only with your consent.** For GitHub repositories they run in a container
+  with no network, a read-only root, an unprivileged user, no capabilities, and memory,
+  CPU and process limits. If Docker is missing, validation is blocked; it never falls back
+  to your machine.
+- **Files are checked before use.** Symbolic links, binary files, hidden secret files and
+  oversized diffs are rejected, and every path is verified to be inside the workspace.
+- **The local API is protected.** Other websites cannot reach it through your browser: it
+  checks the host and origin of a request and requires the token.
+- **Dependencies are never installed from a repository.** A project that needs more than
+  the default image provides needs an image that you build.
+
+**What is not isolated.** Cloning, scanning and publishing run on your machine. The container
+covers validation only, and it shares the host's kernel. OROD is meant for repositories you
+trust, not for arbitrary hostile code. The full analysis is in
+[`docs/threat-model.md`](docs/threat-model.md).
 
 ## Development
 
 | Command | What it does |
 |---|---|
-| `make install` | Install backend (`uv sync`) and frontend (`npm install`) dependencies |
-| `make backend` / `make frontend` | Run the API with reload / the Vite dev server |
-| `make test` | pytest and the frontend test suite |
-| `make lint` | Ruff, mypy and the frontend linter |
-| `make format` | Format the backend with Ruff |
+| `make install` | Install backend and frontend dependencies |
+| `make backend` / `make frontend` | Run the API / the dashboard with reload |
+| `make test` | Run both test suites |
+| `make lint` | Ruff, mypy and ESLint |
+| `make format` | Format the backend |
 | `make eval` | Run the evaluation corpus |
-| `make validation-image` | Build the Docker image used for GitHub validation |
+| `make validation-image` | Build the validation image |
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs backend lint, mypy and
-tests, and fails if the deterministic evaluation gets worse than the published baseline.
-It also runs frontend lint, tests, type checking and the build.
+[CI](.github/workflows/ci.yml) runs the linters, type checks, both test suites and the
+frontend build. It also runs the evaluation without a model and fails if a case that used to
+pass no longer does. The Docker isolation test and model runs are not part of CI.
 
 ```text
 backend/
@@ -351,34 +537,45 @@ backend/
     api/            FastAPI routes and access control
     application/    run coordinator, event streaming, advisory sync
     domain/         models and policies, with no infrastructure imports
-    ports/          protocols the domain depends on
+    ports/          protocols that the adapters implement
     agents/         architect, security and developer plugins
     graph/          LangGraph team builder and routing
-    adapters/       scanners, LLM providers, Git, GitHub, SQLite, Chroma
+    adapters/       scanners, model providers, Git, GitHub, SQLite, Chroma
   evals/            corpus, runner, metrics and report
   containers/       validation image
-frontend/src/       React and Tailwind dashboard
-docs/               architecture, API, evaluation, threat model, ADRs
+  tests/            unit, integration and end-to-end tests
+frontend/src/
+  features/agents/  run line, agent details and the text that describes a run
+  features/runs/    home page, scan form, run list, event stream and replay
+  features/patch/   diff and decision bar
+  features/findings/
+docs/               architecture, API, evaluation, threat model, decisions
 ```
 
-Contributors, human or AI, should read [`AGENTS.md`](AGENTS.md) for the working rules and
-[`docs/STATUS.md`](docs/STATUS.md) for the current phase, known issues and next task.
-Architectural decisions are recorded in [`docs/decisions/`](docs/decisions).
+| Document | Contents |
+|---|---|
+| [`docs/STATUS.md`](docs/STATUS.md) | Finished work, known issues and the next task |
+| [`docs/architecture.md`](docs/architecture.md) | How the parts fit together |
+| [`docs/evals.md`](docs/evals.md) | The corpus and its metrics |
+| [`docs/threat-model.md`](docs/threat-model.md) | Threats, controls and what remains |
+| [`docs/roadmap.md`](docs/roadmap.md) | Phases of the project |
+| [`docs/decisions/`](docs/decisions) | 12 architecture decision records |
+| [`AGENTS.md`](AGENTS.md) | Working rules for contributors, human or AI |
 
 ## Current limitations
 
-- Only Python repositories are analysed. A repository without Python code is stopped
-  with a message instead of being reported clean.
+- Only Python is analysed. A repository without Python is stopped with a message, and in a
+  mixed repository only the Python part is covered.
 - Dependency upgrades cover exact `==` pins in the root `requirements*.txt` and
-  `pyproject.toml` only. Lockfiles, version ranges, extras and transitive dependencies
-  are reported and left for a human.
-- The dashboard relies on the Vite dev proxy for the API token, so a production build
-  needs its own token handling.
-- Run control assumes a single backend process. After a restart, queued runs are marked
-  as interrupted and are not resumed.
-
-See [`docs/STATUS.md`](docs/STATUS.md) and [`docs/roadmap.md`](docs/roadmap.md) for more.
+  `pyproject.toml`. Lockfiles, version ranges, extras and transitive dependencies are
+  reported and left for a person.
+- One prompt carries at most ten findings.
+- Suppression comments in a repository (`# nosec`, `# nosemgrep`) are respected, so a
+  repository can hide a finding from Bandit and Semgrep.
+- The dashboard gets its API token from the Vite dev server. A production build needs its
+  own way to supply it.
+- One backend process is assumed. Queued runs do not survive a restart; paused ones do.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).

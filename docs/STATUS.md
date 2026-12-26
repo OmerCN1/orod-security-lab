@@ -13,6 +13,11 @@ Phase 9 — Agent-centred dashboard
   pipeline and holds the scan form; light and dark themes follow the system or a manual
   choice; the layout works down to 375px. Fonts are bundled, so the browser makes no
   outside requests.
+- README rewritten in detail around the pipeline, with a recorded walkthrough
+  (`docs/media/orod-demo.webp`, sample data). Two claims were corrected against the code:
+  Ruff is a validation check, not a scanner, and OSV lookups and Semgrep rules use the network.
+  Recording it exposed two wrong sentences, both fixed: a retry after a failed validation
+  claimed the diff would not apply, and the heading read "The Security is working".
 - Findings show the flagged source lines, remediation, CWE and the advisories retrieved
   from Chroma (labelled as context, not as a verdict), grouped by who handles them.
 - Dashboard fixes found on the way: the diff of a published run was empty, because after
@@ -321,7 +326,7 @@ Phase 9 — Agent-centred dashboard
 
 ## Last Verified Commands
 
-- Dashboard redesign: `npm test -- --run` 66 passed, `npm run lint`, `npx tsc -b` and
+- Dashboard redesign: `npm test -- --run` 67 passed, `npm run lint`, `npx tsc -b` and
   `npm run build` clean. Browser pass on a copy of the local data at 1440, 1100 and 375px
   in both themes: replay, a published run's diff, a run failing without Ollama, and a live
   demo run from scan to approval using the deterministic codemod (no model).
