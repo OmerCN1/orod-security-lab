@@ -47,6 +47,7 @@ from orod.graph.routing import (
     is_actionable_finding,
 )
 from orod.graph.state import TeamState
+from orod.ports.guides import GuideChooser
 
 
 def scanner_failure_detail(exc: Exception) -> str:
@@ -57,6 +58,10 @@ def scanner_failure_detail(exc: Exception) -> str:
 
 
 MAX_PREVIOUS_DIFF_CHARS = 4_000
+# Without a model to pick one, the second guide covers a near miss of the rule lookup.
+GUIDES_PER_FINDING = 2
+# As many findings as one patch prompt lists.
+MAX_GUIDED_FINDINGS = 10
 
 
 def describe_previous_attempt(
@@ -267,6 +272,64 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             "previous_error": previous_error,
         }
 
+    async def attach_guides(
+        state: TeamState, snapshot: RepositorySnapshot, findings: list[Finding]
+    ) -> None:
+        """Look up how to fix each code finding the model will be asked about.
+
+        Guides help the patch; they never decide a finding. A failed search is reported and
+        the run goes on without them.
+        """
+        targets = [
+            item
+            for item in findings
+            if item.source != FindingSource.OSV and item.file_path and is_actionable_finding(item)
+        ][:MAX_GUIDED_FINDINGS]
+        if services.guides is None or not targets:
+            return
+        problems: list[str] = []
+        chooser: GuideChooser | None = (
+            services.llms.for_model(state.get("model"))
+            if services.settings.guide_retrieval == "model"
+            else None
+        )
+        sources: dict[str, str] = {}
+        for finding in targets:
+            path = str(finding.file_path)
+            try:
+                if path not in sources:
+                    # One file at a time and whole: the default limit is a prompt budget shared
+                    # by all files, and could cut off the flagged line.
+                    sources |= await services.repository.read_files(
+                        snapshot, [path], max_chars=services.settings.max_file_bytes
+                    )
+                source = sources[path]
+            except Exception as exc:
+                problems.append(scanner_failure_detail(exc))
+                continue
+            try:
+                found = await services.guides.find(finding, source, GUIDES_PER_FINDING, chooser)
+            except Exception as exc:
+                problems.append(scanner_failure_detail(exc))
+                continue
+            finding.guides = found.guides
+            if found.degraded:
+                problems.append(found.degraded)
+                # Asking a model that just failed would cost its timeout once per finding. The
+                # developer has its own retries and fallback.
+                chooser = None
+        with_guide = sum(bool(item.guides) for item in targets)
+        problem = "; ".join(dict.fromkeys(problems))
+        await emit(
+            state,
+            "security",
+            EventType.RUN,
+            f"Fix guides found for {with_guide} of {len(targets)} finding(s)"
+            + (f"; guide search limited: {problem}" if problem else ""),
+            level=EventLevel.WARNING if problem else EventLevel.INFO,
+            payload={"guides": {item.id: [guide.id for guide in item.guides] for item in targets}},
+        )
+
     async def architect(state: TeamState) -> dict[str, object]:
         await mutate_run(state, status=RunStatus.RUNNING, phase=RunPhase.ARCHITECT)
         await emit(state, "architect", EventType.AGENT_STARTED, "Repository inspection started")
@@ -425,6 +488,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                     finding.rag_context = []
 
         final_findings = deduplicate_findings(findings)
+        await attach_guides(state, snapshot, final_findings)
         await mutate_run(
             state, findings=final_findings, scanners=scanner_runs, scan_complete=scan_complete
         )

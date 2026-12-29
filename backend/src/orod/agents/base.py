@@ -6,6 +6,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel
 
 from orod.config import Settings
+from orod.ports.guides import GuideRetriever
 from orod.ports.llm import LLMProvider, LLMProviderRegistry
 from orod.ports.repository import PullRequestPublisher, RepositoryProvider
 from orod.ports.scanners import SecurityScanner, VulnerabilityProvider
@@ -23,6 +24,8 @@ class AgentServices:
     llm: LLMProvider
     llms: LLMProviderRegistry
     publisher: PullRequestPublisher
+    # None: the model gets the findings without any fix guide.
+    guides: GuideRetriever | None = None
 
 
 class AgentPlugin(Protocol):

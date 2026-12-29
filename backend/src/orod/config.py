@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+GuideMode = Literal["off", "rule", "model"]
 
 
 class Settings(BaseSettings):
@@ -52,6 +55,9 @@ class Settings(BaseSettings):
     # Calls to one model before moving on, and the first pause between them (it doubles).
     llm_max_calls: int = Field(default=3, ge=1, le=10)
     llm_retry_delay_seconds: float = Field(default=1.0, ge=0)
+    # How fix guides are found for the prompt: "off", by the scanner rule alone ("rule"), or
+    # by rule and then by the run's own model, which picks the fitting one ("model").
+    guide_retrieval: GuideMode = "model"
     use_llm: bool = True
     # When true the graph pauses before publishing and waits for a human decision.
     # Headless callers (test suite, evaluation harness) turn this off explicitly.
