@@ -15,8 +15,11 @@ from langchain_ollama import ChatOllama
 
 from orod.adapters.llm.prompts import (
     PATCH_SYSTEM_PROMPT,
+    build_guide_choice_prompt,
     build_patch_prompt,
+    guide_choice_schema,
     parse_edits,
+    parse_guide_choice,
     to_patch_proposal,
 )
 from orod.adapters.llm.usage import UsageRecorder
@@ -30,6 +33,10 @@ from orod.domain.models import EditProposal, Finding, PatchProposal, RepositoryS
 
 # Named as the author of a patch no model wrote.
 BUILT_IN_REWRITE = "built-in rewrite"
+
+# Choosing a guide answers with one id. The time limit still has to cover loading the model.
+MAX_CHOICE_TOKENS = 64
+CHOICE_TIMEOUT_SECONDS = 60.0
 
 
 async def list_installed_models(base_url: str) -> list[str]:
@@ -96,6 +103,8 @@ class OllamaLLMProvider(UsageRecorder):
             num_predict=max_output_tokens,
             validate_model_on_init=False,
         )
+        # Same window as above: Ollama reloads a model that is asked for with another one.
+        self._chooser = self._model.model_copy(update={"num_predict": MAX_CHOICE_TOKENS})
         self._timeout_seconds = timeout_seconds
         self._max_output_tokens = max_output_tokens
 
@@ -150,6 +159,22 @@ class OllamaLLMProvider(UsageRecorder):
             # than raising it. Validated inside the block, so it counts as a failed call.
             edits = parse_edits(envelope.get("parsed") if isinstance(envelope, dict) else envelope)
         return to_patch_proposal(edits)
+
+    async def choose_guide(self, finding: str, options: dict[str, str]) -> str | None:
+        structured = self._chooser.with_structured_output(
+            guide_choice_schema(options), method="json_schema", include_raw=True
+        )
+        timeout = min(self._timeout_seconds, CHOICE_TIMEOUT_SECONDS)
+        with self.timed() as counters:
+            with ollama_failures(self._model_name, timeout):
+                async with asyncio.timeout(timeout):
+                    envelope: Any = await structured.ainvoke(
+                        [HumanMessage(content=build_guide_choice_prompt(finding, options))]
+                    )
+            metadata = getattr(envelope.get("raw"), "usage_metadata", None) or {}
+            counters["input_tokens"] = int(metadata.get("input_tokens") or 0)
+            counters["output_tokens"] = int(metadata.get("output_tokens") or 0)
+            return parse_guide_choice(envelope.get("parsed"), options)
 
 
 class DeterministicDemoPatchProvider(UsageRecorder):
