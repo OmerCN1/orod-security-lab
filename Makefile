@@ -1,4 +1,4 @@
-.PHONY: install dev backend frontend test lint format eval eval-list eval-publish validation-image
+.PHONY: install dev backend frontend test lint format eval eval-list eval-retrieval eval-publish validation-image
 
 install:
 	cd backend && uv sync
@@ -34,6 +34,10 @@ eval:
 
 eval-list:
 	cd backend && uv run python -m evals list
+
+# Which method finds the right fix guide. Needs Ollama with the chat and embedding models.
+eval-retrieval:
+	cd backend && uv run python -m evals.retrieval.benchmark
 
 eval-publish:
 	cd backend && uv run python -m evals run $(MODELS) $(EVAL_ARGS) --publish
