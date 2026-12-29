@@ -1,0 +1,19 @@
+{
+  "id": "tar-extract-traversal",
+  "title": "uploaded archive unpacked without checking its members",
+  "cwe": "CWE-22",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B202",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "path-traversal"
+  ],
+  "rationale": "The data filter refuses parent paths and links; extracting member by member does not."
+}
