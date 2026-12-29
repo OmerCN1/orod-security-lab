@@ -80,12 +80,7 @@ class FakeScanner:
     def __init__(self, repository: FakeRepository) -> None:
         self.repository = repository
         self.scans = 0
-
-    async def scan(self, snapshot: object) -> list[Finding]:
-        self.scans += 1
-        if self.repository.patched:
-            return []
-        return [
+        self.main = [
             Finding(
                 id="b608",
                 source=FindingSource.BANDIT,
@@ -95,8 +90,15 @@ class FakeScanner:
                 message="B608",
                 file_path="app.py",
                 line=1,
-            )
+            ),
         ]
+        self.extra: list[Finding] = []
+
+    async def scan(self, snapshot: object) -> list[Finding]:
+        self.scans += 1
+        if self.repository.patched:
+            return []
+        return [*self.main, *self.extra]
 
 
 class NoAdvisories:
@@ -113,6 +115,7 @@ class ScriptedModels:
         self.outcomes = outcomes
         self.calls: list[str] = []
         self.previous_errors: list[object] = []
+        self.findings: list[list[Finding]] = []
 
     def candidates(self, model: str | None) -> list[str]:
         names = list(self.outcomes)
@@ -130,6 +133,7 @@ class ScriptedModel:
     async def propose_patch(self, *args: Any) -> PatchProposal | None:
         self.models.calls.append(self.name)
         self.models.previous_errors.append(args[3])
+        self.models.findings.append(args[1])
         outcome = self.models.outcomes[self.name].pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -139,7 +143,14 @@ class ScriptedModel:
 class GraphRun:
     """One run of the real graph over fakes, which can be resumed after a review."""
 
-    def __init__(self, tmp_path: Path, models: ScriptedModels, *, approval: bool = False) -> None:
+    def __init__(
+        self,
+        tmp_path: Path,
+        models: ScriptedModels,
+        *,
+        approval: bool = False,
+        guides: Any = None,
+    ) -> None:
         self.store = SQLiteRunStore(tmp_path / "orod.sqlite3")
         self.repository = FakeRepository(tmp_path)
         self.scanner = FakeScanner(self.repository)
@@ -157,6 +168,7 @@ class GraphRun:
             llm=None,  # type: ignore[arg-type]
             llms=models,  # type: ignore[arg-type]
             publisher=None,  # type: ignore[arg-type]
+            guides=guides,
         )
         self.graph: Any = build_security_team(services, InMemorySaver())
 

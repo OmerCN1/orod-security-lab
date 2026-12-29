@@ -14,6 +14,8 @@ from orod import __version__
 from orod.adapters.execution.container import ContainerCommandRunner
 from orod.adapters.execution.subprocess import SafeCommandRunner
 from orod.adapters.github.cli import GitHubCLIPublisher
+from orod.adapters.guides.library import load_guides
+from orod.adapters.guides.retriever import FixGuideRetriever
 from orod.adapters.llm.factory import CachingLLMProviderRegistry
 from orod.adapters.persistence.sqlite import SQLiteRunStore
 from orod.adapters.repository.git import GitRepositoryAdapter
@@ -103,6 +105,12 @@ def create_app(
                 llm=llm,
                 llms=llm_registry,
                 publisher=publisher,
+                # The built-in rewrites read no prompt, so they have no use for a guide.
+                guides=(
+                    FixGuideRetriever(load_guides())
+                    if configured.use_llm and configured.guide_retrieval != "off"
+                    else None
+                ),
             )
             graph = build_security_team(services, checkpointer)
             coordinator = RunCoordinator(
