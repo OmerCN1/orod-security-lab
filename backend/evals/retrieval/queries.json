@@ -1,0 +1,621 @@
+[
+  {
+    "id": "archive-table-count",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "dbapi-sql-dynamic-identifier-to-query-map"
+    ],
+    "source": "import sqlite3\n\n\ndef archive_size(path, table_name):\n    connection = sqlite3.connect(path)\n    statement = \"SELECT COUNT(*) FROM %s\" % table_name\n    try:\n        count, = connection.execute(statement).fetchone()\n        return count\n    finally:\n        connection.close()\n"
+  },
+  {
+    "id": "audio-file-conversion",
+    "split": "test",
+    "rule_id": "B605",
+    "relevant": [
+      "os-system-popen-to-subprocess-run"
+    ],
+    "source": "import os\n\n\ndef convert_audio(source, destination):\n    parts = [\"/usr/bin/sox\", source, destination]\n    command = \" \".join(parts)\n    status = os.system(command)\n    if status:\n        raise RuntimeError(\"Audio conversion failed\")\n    return destination\n"
+  },
+  {
+    "id": "booking-app-debug",
+    "split": "test",
+    "rule_id": "B201",
+    "relevant": [],
+    "source": "from flask import Flask\n\napp = Flask(__name__)\n\n\n@app.get(\"/bookings\")\ndef bookings():\n    return {\"bookings\": []}\n\n\nif __name__ == \"__main__\":\n    app.run(port=5050, debug=True)\n"
+  },
+  {
+    "id": "calculator-expression",
+    "split": "tune",
+    "rule_id": "B307",
+    "relevant": [
+      "eval-arithmetic-to-ast-walk"
+    ],
+    "source": "import math\n\n\ndef calculate(expression, radius):\n    variables = {\"radius\": radius, \"pi\": math.pi}\n    result = eval(expression, {}, variables)\n    if not isinstance(result, (int, float)):\n        raise ValueError(\"A numeric result is required\")\n    return round(result, 3)\n"
+  },
+  {
+    "id": "configurable-row-transform",
+    "split": "test",
+    "rule_id": "B102",
+    "relevant": [
+      "exec-eval-dynamic-dispatch-to-mapping"
+    ],
+    "source": "from collections.abc import Mapping\n\n\ndef transform_row(row: Mapping, transformation):\n    namespace = {\"row\": dict(row), \"result\": None}\n    exec(transformation, namespace)\n    result = namespace[\"result\"]\n    if result is None:\n        raise ValueError(\"Transformation produced no result\")\n    return result\n"
+  },
+  {
+    "id": "customer-bundle-extraction",
+    "split": "tune",
+    "rule_id": "B202",
+    "relevant": [
+      "tarfile-extract-data-filter"
+    ],
+    "source": "import tarfile\nfrom pathlib import Path\n\n\ndef unpack_bundle(archive_path, destination):\n    target = Path(destination)\n    target.mkdir(parents=True, exist_ok=True)\n    with tarfile.open(archive_path, mode=\"r:*\") as archive:\n        archive.extractall(path=target)\n    return target\n"
+  },
+  {
+    "id": "customer-name-badge",
+    "split": "tune",
+    "rule_id": "B703",
+    "relevant": [
+      "django-mark-safe-to-format-html"
+    ],
+    "source": "from django.utils.safestring import mark_safe\n\n\ndef customer_badge(display_name):\n    label = display_name.strip()\n    fragment = '<span class=\"customer\">' + label + \"</span>\"\n    badge = mark_safe(fragment)\n    result = {\"badge\": badge, \"label\": label}\n    return result\n"
+  },
+  {
+    "id": "dashboard-template-engine",
+    "split": "test",
+    "rule_id": "B701",
+    "relevant": [
+      "jinja2-environment-enable-select-autoescape",
+      "jinja2-template-direct-to-environment-autoescape"
+    ],
+    "source": "import jinja2\n\n\ndef render_dashboard(template_source, metrics):\n    environment = jinja2.Environment(autoescape=False)\n    template = environment.from_string(template_source)\n    context = {\"metrics\": metrics, \"heading\": \"Operations\"}\n    page = template.render(**context)\n    return page\n"
+  },
+  {
+    "id": "deployment-yaml-reader",
+    "split": "test",
+    "rule_id": "B506",
+    "relevant": [
+      "pyyaml-safe-load"
+    ],
+    "source": "import yaml\n\n\ndef deployment_settings(source):\n    configuration = yaml.load(source, Loader=yaml.Loader)\n    services = configuration.get(\"services\", {})\n    return {\n        \"services\": services,\n        \"service_count\": len(services),\n    }\n"
+  },
+  {
+    "id": "document-content-address",
+    "split": "test",
+    "rule_id": "B324",
+    "relevant": [
+      "hash-integrity-sha256"
+    ],
+    "source": "import hashlib\nimport json\n\n\ndef document_identifier(document):\n    serialized = json.dumps(document, sort_keys=True, separators=(\",\", \":\"))\n    data = serialized.encode(\"utf-8\")\n    checksum = hashlib.sha1(data).hexdigest()\n    return \"document:\" + checksum\n"
+  },
+  {
+    "id": "document-word-count",
+    "split": "test",
+    "rule_id": "B602",
+    "relevant": [
+      "subprocess-shell-true-to-arg-list"
+    ],
+    "source": "import subprocess  # nosec B404\n\n\ndef word_count(document_path):\n    command = \"/usr/bin/wc -w \" + document_path\n    completed = subprocess.run(\n        command, shell=True, capture_output=True, check=True\n    )\n    first_field = completed.stdout.split()[0]\n    return int(first_field)\n"
+  },
+  {
+    "id": "downloaded-package-checksum",
+    "split": "tune",
+    "rule_id": "B324",
+    "relevant": [
+      "hash-integrity-sha256"
+    ],
+    "source": "import hashlib\n\n\ndef package_matches(package_bytes, expected_digest):\n    digest = hashlib.sha1(package_bytes).hexdigest()\n    expected = expected_digest.strip().lower()\n    if digest != expected:\n        return False\n    return True\n"
+  },
+  {
+    "id": "event-invitation-template",
+    "split": "test",
+    "rule_id": "B702",
+    "relevant": [],
+    "source": "from mako.template import Template\n\n\ndef invitation(guest, event):\n    source = \"<h1>${event}</h1><p>Welcome, ${guest}.</p>\"\n    template = Template(source)\n    values = {\"guest\": guest, \"event\": event}\n    rendered = template.render(**values)\n    return rendered\n"
+  },
+  {
+    "id": "exchange-rate-request",
+    "split": "test",
+    "rule_id": "B113",
+    "relevant": [
+      "requests-explicit-timeout"
+    ],
+    "source": "import requests\n\n\ndef exchange_rate(endpoint, currency):\n    response = requests.get(endpoint, params={\"currency\": currency})\n    response.raise_for_status()\n    document = response.json()\n    rate = document[\"rate\"]\n    return float(rate)\n"
+  },
+  {
+    "id": "expired-session-delete",
+    "split": "tune",
+    "rule_id": "B608",
+    "relevant": [
+      "sqlalchemy-text-to-bound-parameters"
+    ],
+    "source": "from sqlalchemy import text\n\n\ndef remove_old_sessions(engine, cutoff):\n    query = \"DELETE FROM sessions WHERE expires_at < '\" + cutoff + \"'\"\n    statement = text(query)\n    with engine.begin() as connection:\n        result = connection.execute(statement)\n        removed = result.rowcount\n    return removed\n"
+  },
+  {
+    "id": "external-document-fetch",
+    "split": "test",
+    "rule_id": "B310",
+    "relevant": [
+      "urllib-urlopen-to-http-client-https"
+    ],
+    "source": "import urllib.request\n\n\ndef fetch_document(document_url):\n    with urllib.request.urlopen(document_url, timeout=10) as response:\n        body = response.read()\n        media_type = response.headers.get_content_type()\n    return {\n        \"content\": body,\n        \"media_type\": media_type,\n    }\n"
+  },
+  {
+    "id": "git-version-probe",
+    "split": "test",
+    "rule_id": "B607",
+    "relevant": [
+      "subprocess-partial-path-to-resolved-executable"
+    ],
+    "source": "import subprocess  # nosec B404\n\n\ndef installed_git_version():\n    result = subprocess.run(  # nosec B603\n        [\"git\", \"--version\"], capture_output=True, text=True, check=True\n    )\n    version = result.stdout.strip()\n    return {\"tool\": \"git\", \"version\": version}\n"
+  },
+  {
+    "id": "implicit-tls-version",
+    "split": "test",
+    "rule_id": "B504",
+    "relevant": [
+      "ssl-modern-client-context"
+    ],
+    "source": "import ssl\n\n\ndef secure_existing_socket(connection, ca_bundle):\n    wrapped = ssl.wrap_socket(\n        connection,\n        cert_reqs=ssl.CERT_REQUIRED,\n        ca_certs=ca_bundle,\n    )\n    return wrapped\n"
+  },
+  {
+    "id": "imported-preference-value",
+    "split": "tune",
+    "rule_id": "B307",
+    "relevant": [
+      "eval-data-literals-to-literal-eval"
+    ],
+    "source": "import datetime\n\n\ndef parse_preference(name, encoded_value):\n    parsed = eval(encoded_value)\n    return {\n        \"name\": name,\n        \"value\": parsed,\n        \"loaded_at\": datetime.datetime.now().isoformat(),\n    }\n"
+  },
+  {
+    "id": "imported-user-snapshot",
+    "split": "test",
+    "rule_id": "B301",
+    "relevant": [
+      "pickle-to-json"
+    ],
+    "source": "import pickle  # nosec B403\n\n\ndef decode_snapshot(upload_bytes):\n    snapshot = pickle.loads(upload_bytes)\n    users = snapshot.get(\"users\", [])\n    return {\n        \"users\": users,\n        \"count\": len(users),\n    }\n"
+  },
+  {
+    "id": "imported-workflow-yaml",
+    "split": "test",
+    "rule_id": "B506",
+    "relevant": [
+      "pyyaml-safe-load"
+    ],
+    "source": "from pathlib import Path\nimport yaml\n\n\ndef import_workflow(filename):\n    source = Path(filename).read_text(encoding=\"utf-8\")\n    workflow = yaml.load(source, Loader=yaml.UnsafeLoader)\n    steps = workflow.get(\"steps\", [])\n    names = [step[\"name\"] for step in steps]\n    return names\n"
+  },
+  {
+    "id": "internal-https-context",
+    "split": "tune",
+    "rule_id": "B323",
+    "relevant": [
+      "ssl-modern-client-context"
+    ],
+    "source": "import http.client\nimport ssl\n\n\ndef service_health(host):\n    context = ssl._create_unverified_context()\n    connection = http.client.HTTPSConnection(host, context=context, timeout=10)\n    connection.request(\"GET\", \"/health\")\n    response = connection.getresponse()\n    return response.status\n"
+  },
+  {
+    "id": "inventory-sort-column",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "dbapi-sql-dynamic-identifier-to-query-map"
+    ],
+    "source": "import sqlite3\n\n\ndef inventory_report(path, sort_column):\n    connection = sqlite3.connect(path)\n    sql = \"SELECT sku, quantity FROM inventory ORDER BY {}\".format(sort_column)\n    try:\n        result = connection.execute(sql)\n        return list(result)\n    finally:\n        connection.close()\n"
+  },
+  {
+    "id": "invoice-reference-lookup",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "sqlalchemy-text-to-bound-parameters"
+    ],
+    "source": "from sqlalchemy import text\n\n\ndef invoice_total(engine, reference):\n    query = f\"SELECT total FROM invoices WHERE reference = '{reference}'\"\n    statement = text(query)\n    with engine.connect() as connection:\n        result = connection.execute(statement)\n        return result.scalar_one_or_none()\n"
+  },
+  {
+    "id": "legacy-account-password",
+    "split": "test",
+    "rule_id": "B324",
+    "relevant": [
+      "password-hashing-stdlib-scrypt",
+      "password-hashing-argon2"
+    ],
+    "source": "import hashlib\nimport hmac\n\n\ndef password_matches(candidate, stored_digest):\n    encoded = candidate.encode(\"utf-8\")\n    calculated = hashlib.md5(encoded).hexdigest()\n    stored = stored_digest.strip()\n    return hmac.compare_digest(calculated, stored)\n"
+  },
+  {
+    "id": "legacy-random-provider",
+    "split": "tune",
+    "rule_id": "B413",
+    "relevant": [
+      "secure-random-secrets"
+    ],
+    "source": "from Crypto import Random\n\n\ndef upload_identifier():\n    byte_count = 24\n    random_data = Random.get_random_bytes(byte_count)\n    encoded = random_data.hex()\n    identifier = \"upload-\" + encoded\n    return identifier\n"
+  },
+  {
+    "id": "legacy-score-adjustment",
+    "split": "test",
+    "rule_id": "B610",
+    "relevant": [
+      "django-extra-to-orm-expressions"
+    ],
+    "source": "from django.db.models import QuerySet\n\n\ndef boost_results(results: QuerySet, boost):\n    fragment = \"(score + \" + boost + \")\"\n    selected = {\"boosted_score\": fragment}\n    adjusted = results.extra(select=selected)\n    ordered = adjusted.order_by(\"-boosted_score\")\n    return ordered\n"
+  },
+  {
+    "id": "legacy-stream-encryption",
+    "split": "tune",
+    "rule_id": "B304",
+    "relevant": [
+      "symmetric-encryption-fernet",
+      "symmetric-aead-aesgcm"
+    ],
+    "source": "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms\n\n\ndef encrypt_payload(key, payload):\n    algorithm = algorithms.ARC4(key)\n    cipher = Cipher(algorithm, mode=None)\n    encryptor = cipher.encryptor()\n    output = encryptor.update(payload)\n    return output + encryptor.finalize()\n"
+  },
+  {
+    "id": "legacy-tls-socket",
+    "split": "tune",
+    "rule_id": "B502",
+    "relevant": [
+      "ssl-modern-client-context"
+    ],
+    "source": "import socket\nimport ssl\n\n\ndef connect_legacy_service(host, port, ca_bundle):\n    connection = socket.create_connection((host, port), timeout=10)\n    secured = ssl.wrap_socket(\n        connection, ssl_version=ssl.PROTOCOL_SSLv3,\n        cert_reqs=ssl.CERT_REQUIRED, ca_certs=ca_bundle,\n    )\n    return secured\n"
+  },
+  {
+    "id": "legacy-vault-cipher",
+    "split": "tune",
+    "rule_id": "B304",
+    "relevant": [
+      "symmetric-encryption-fernet",
+      "symmetric-aead-aesgcm"
+    ],
+    "source": "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n\n\ndef encrypt_record(key, iv, padded_record):\n    algorithm = algorithms.TripleDES(key)\n    mode = modes.CBC(iv)\n    cipher = Cipher(algorithm, mode)\n    encryptor = cipher.encryptor()\n    return encryptor.update(padded_record) + encryptor.finalize()\n"
+  },
+  {
+    "id": "legacy-warehouse-filter",
+    "split": "test",
+    "rule_id": "B610",
+    "relevant": [
+      "django-extra-to-orm-expressions"
+    ],
+    "source": "from django.db.models import QuerySet\n\n\ndef warehouse_stock(stock: QuerySet, warehouse):\n    predicate = \"warehouse_code = '\" + warehouse + \"'\"\n    conditions = [predicate]\n    matching = stock.extra(where=conditions)\n    ordered = matching.order_by(\"sku\")\n    return ordered\n"
+  },
+  {
+    "id": "library-title-search",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "dbapi-sql-values-to-parameterized-query"
+    ],
+    "source": "import sqlite3\n\n\ndef find_books(database, title):\n    connection = sqlite3.connect(database)\n    query = \"SELECT isbn, title FROM books WHERE title = '\" + title + \"'\"\n    try:\n        return connection.execute(query).fetchall()\n    finally:\n        connection.close()\n"
+  },
+  {
+    "id": "live-logging-config",
+    "split": "test",
+    "rule_id": "B612",
+    "relevant": [],
+    "source": "import logging.config\n\n\ndef start_config_listener(port):\n    listener = logging.config.listen(port)\n    listener.daemon = True\n    listener.start()\n    return listener\n"
+  },
+  {
+    "id": "local-debug-listener",
+    "split": "test",
+    "rule_id": "B104",
+    "relevant": [],
+    "source": "import socket\n\n\ndef debug_listener(port):\n    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n    listener.bind((\"0.0.0.0\", port))\n    listener.listen(4)\n    return listener\n"
+  },
+  {
+    "id": "media-preview-command",
+    "split": "test",
+    "rule_id": "B602",
+    "relevant": [
+      "subprocess-shell-true-to-arg-list"
+    ],
+    "source": "import subprocess  # nosec B404\n\n\ndef make_preview(source, destination):\n    command = f\"/usr/bin/ffmpeg -i {source} -frames:v 1 {destination}\"\n    result = subprocess.run(\n        command, shell=True, capture_output=True, text=True\n    )\n    result.check_returncode()\n    return destination\n"
+  },
+  {
+    "id": "metrics-http-server",
+    "split": "test",
+    "rule_id": "B104",
+    "relevant": [],
+    "source": "from http.server import HTTPServer, SimpleHTTPRequestHandler\n\n\ndef serve_metrics(port):\n    server = HTTPServer((\"0.0.0.0\", port), SimpleHTTPRequestHandler)\n    server.serve_forever()\n"
+  },
+  {
+    "id": "metrics-schema-choice",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "psycopg-dynamic-sql-identifiers",
+      "dbapi-sql-dynamic-identifier-to-query-map"
+    ],
+    "source": "import psycopg\n\n\ndef recent_metrics(dsn, schema):\n    statement = \"SELECT name, value FROM \" + schema + \".metrics LIMIT 20\"\n    with psycopg.connect(dsn) as connection:\n        with connection.cursor() as cursor:\n            cursor.execute(statement)\n            values = cursor.fetchall()\n    return dict(values)\n"
+  },
+  {
+    "id": "newsletter-template",
+    "split": "test",
+    "rule_id": "B701",
+    "relevant": [
+      "jinja2-environment-enable-select-autoescape"
+    ],
+    "source": "from jinja2 import Environment, FileSystemLoader\n\n\ndef newsletter(template_directory, subscriber):\n    environment = Environment(\n        loader=FileSystemLoader(template_directory), autoescape=False\n    )\n    template = environment.get_template(\"newsletter.html\")\n    rendered = template.render(subscriber=subscriber)\n    return rendered\n"
+  },
+  {
+    "id": "node-runtime-version",
+    "split": "tune",
+    "rule_id": "B607",
+    "relevant": [
+      "subprocess-partial-path-to-resolved-executable"
+    ],
+    "source": "import subprocess  # nosec B404\n\n\ndef runtime_version():\n    output = subprocess.check_output(  # nosec B603\n        [\"node\", \"--version\"], text=True\n    )\n    version = output.strip()\n    return version.removeprefix(\"v\")\n"
+  },
+  {
+    "id": "overdue-loan-days",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "dbapi-sql-values-to-parameterized-query"
+    ],
+    "source": "import sqlite3\n\n\ndef overdue_loans(path, days):\n    db = sqlite3.connect(path)\n    statement = f\"SELECT member_id FROM loans WHERE overdue_days > {days}\"\n    try:\n        rows = db.execute(statement).fetchall()\n        return [row[0] for row in rows]\n    finally:\n        db.close()\n"
+  },
+  {
+    "id": "plain-ftp-delivery",
+    "split": "tune",
+    "rule_id": "B321",
+    "relevant": [],
+    "source": "import ftplib  # nosec B402\n\n\ndef deliver_file(host, username, credential, local_path, remote_name):\n    with ftplib.FTP(host, timeout=15) as client:\n        client.login(user=username, passwd=credential)\n        with open(local_path, \"rb\") as source:\n            reply = client.storbinary(\"STOR \" + remote_name, source)\n    return reply\n"
+  },
+  {
+    "id": "preferred-region-ranking",
+    "split": "tune",
+    "rule_id": "B611",
+    "relevant": [
+      "django-rawsql-to-orm-expressions"
+    ],
+    "source": "from django.db.models import IntegerField\nfrom django.db.models.expressions import RawSQL\n\n\ndef rank_regions(stores, region):\n    expression = \"CASE WHEN region = '\" + region + \"' THEN 0 ELSE 1 END\"\n    priority = RawSQL(expression, [], output_field=IntegerField())\n    ranked = stores.annotate(region_priority=priority)\n    return ranked.order_by(\"region_priority\", \"name\")\n"
+  },
+  {
+    "id": "print-office-report",
+    "split": "test",
+    "rule_id": "B605",
+    "relevant": [
+      "os-system-popen-to-subprocess-run"
+    ],
+    "source": "import os\n\n\ndef print_report(printer, report_path):\n    command = \"/usr/bin/lp -d {} {}\".format(printer, report_path)\n    exit_status = os.system(command)\n    if exit_status != 0:\n        raise RuntimeError(\"Print submission failed\")\n    return report_path\n"
+  },
+  {
+    "id": "product-price-multiplier",
+    "split": "tune",
+    "rule_id": "B611",
+    "relevant": [
+      "django-rawsql-to-orm-expressions"
+    ],
+    "source": "from django.db.models import DecimalField\nfrom django.db.models.expressions import RawSQL\n\n\ndef adjusted_prices(products, multiplier):\n    expression = \"price * \" + multiplier\n    calculated = RawSQL(expression, [], output_field=DecimalField())\n    annotated = products.annotate(adjusted_price=calculated)\n    return annotated.order_by(\"adjusted_price\")\n"
+  },
+  {
+    "id": "queued-job-state",
+    "split": "tune",
+    "rule_id": "B301",
+    "relevant": [
+      "pickle-to-json"
+    ],
+    "source": "import pickle  # nosec B403\nfrom pathlib import Path\n\n\ndef restore_job(state_path):\n    path = Path(state_path)\n    with path.open(\"rb\") as stream:\n        state = pickle.load(stream)\n    return state[\"job_id\"], state[\"arguments\"]\n"
+  },
+  {
+    "id": "receipt-template-lookup",
+    "split": "tune",
+    "rule_id": "B702",
+    "relevant": [],
+    "source": "from mako.lookup import TemplateLookup\nfrom mako.template import Template\n\n\ndef receipt(directory, order):\n    lookup = TemplateLookup(directories=[directory])\n    page = Template(filename=directory + \"/receipt.mako\", lookup=lookup)\n    return page.render(order=order)\n"
+  },
+  {
+    "id": "remote-log-tail",
+    "split": "tune",
+    "rule_id": "B601",
+    "relevant": [
+      "paramiko-file-ops-to-sftp"
+    ],
+    "source": "import paramiko\n\n\ndef read_remote_tail(client: paramiko.SSHClient, log_path):\n    command = \"tail -n 40 \" + log_path\n    stdin, stdout, stderr = client.exec_command(command)\n    stdin.close()\n    content = stdout.read().decode(\"utf-8\")\n    return content\n"
+  },
+  {
+    "id": "remote-service-status",
+    "split": "test",
+    "rule_id": "B601",
+    "relevant": [],
+    "source": "import paramiko\n\n\ndef service_status(client: paramiko.SSHClient, service):\n    command = f\"systemctl is-active {service}\"\n    stdin, stdout, stderr = client.exec_command(command)\n    stdin.close()\n    state = stdout.read().decode(\"utf-8\").strip()\n    return {\"service\": service, \"state\": state}\n"
+  },
+  {
+    "id": "remote-worker-restart",
+    "split": "test",
+    "rule_id": "B601",
+    "relevant": [],
+    "source": "import paramiko\n\n\ndef restart_worker(client: paramiko.SSHClient, worker):\n    _, stdout, _ = client.exec_command(\"supervisorctl restart \" + worker)\n    return stdout.channel.recv_exit_status()\n"
+  },
+  {
+    "id": "repeated-block-encryption",
+    "split": "tune",
+    "rule_id": "B305",
+    "relevant": [
+      "symmetric-encryption-fernet",
+      "symmetric-aead-aesgcm"
+    ],
+    "source": "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n\n\ndef protect_blocks(key, padded_data):\n    algorithm = algorithms.AES(key)\n    mode = modes.ECB()\n    cipher = Cipher(algorithm, mode)\n    encryptor = cipher.encryptor()\n    return encryptor.update(padded_data) + encryptor.finalize()\n"
+  },
+  {
+    "id": "repository-description",
+    "split": "test",
+    "rule_id": "B602",
+    "relevant": [
+      "subprocess-shell-true-to-arg-list"
+    ],
+    "source": "import subprocess  # nosec B404\n\n\ndef describe_repository(directory):\n    command = \"/usr/bin/git -C \" + directory + \" describe --always\"\n    output = subprocess.check_output(\n        command, shell=True, text=True\n    )\n    description = output.strip()\n    return description\n"
+  },
+  {
+    "id": "search-result-heading",
+    "split": "test",
+    "rule_id": "B703",
+    "relevant": [
+      "django-mark-safe-to-format-html"
+    ],
+    "source": "from django.utils.safestring import mark_safe\n\n\ndef result_heading(search_phrase, count):\n    phrase = search_phrase.strip()\n    heading = f\"<h2>{count} matches for {phrase}</h2>\"\n    trusted_heading = mark_safe(heading)\n    context = {\"heading\": trusted_heading, \"count\": count}\n    return context\n"
+  },
+  {
+    "id": "sensor-reading-insert",
+    "split": "tune",
+    "rule_id": "B608",
+    "relevant": [
+      "sqlalchemy-text-to-bound-parameters"
+    ],
+    "source": "from sqlalchemy import text\n\n\ndef record_reading(engine, sensor, reading):\n    query = \"INSERT INTO readings (sensor, value) VALUES ('%s', %s)\" % (sensor, reading)\n    with engine.begin() as connection:\n        result = connection.execute(text(query))\n        inserted = result.rowcount\n    return inserted\n"
+  },
+  {
+    "id": "shared-key-file-mode",
+    "split": "tune",
+    "rule_id": "B103",
+    "relevant": [],
+    "source": "import os\n\n\ndef store_key(path, key):\n    with open(path, \"w\", encoding=\"utf-8\") as handle:\n        handle.write(key)\n    os.chmod(path, 0o666)\n"
+  },
+  {
+    "id": "shared-temp-export",
+    "split": "test",
+    "rule_id": "B108",
+    "relevant": [
+      "tempfile-replace-hardcoded-tmp",
+      "tempfile-hardcoded-tmp-to-user-cache-dir"
+    ],
+    "source": "from pathlib import Path\n\n\ndef save_export(csv_text):\n    target = Path(\"/tmp/customer-export.csv\")\n    data = csv_text.encode(\"utf-8\")\n    target.write_bytes(data)\n    size = target.stat().st_size\n    return {\"path\": str(target), \"bytes\": size}\n"
+  },
+  {
+    "id": "shipment-city-filter",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "dbapi-sql-values-to-parameterized-query"
+    ],
+    "source": "import psycopg\n\n\ndef shipments(dsn, city):\n    sql = f\"SELECT tracking_id FROM shipments WHERE destination = '{city}'\"\n    with psycopg.connect(dsn) as connection:\n        with connection.cursor() as cursor:\n            cursor.execute(sql)\n            return cursor.fetchall()\n"
+  },
+  {
+    "id": "shipment-status-markup",
+    "split": "test",
+    "rule_id": "B704",
+    "relevant": [
+      "markupsafe-markup-interpolation-to-format"
+    ],
+    "source": "from markupsafe import Markup\n\n\ndef shipment_status(status):\n    normalized = status.strip()\n    fragment = f'<strong class=\"status\">{normalized}</strong>'\n    decorated = Markup(fragment)\n    payload = {\"status_html\": decorated}\n    return payload\n"
+  },
+  {
+    "id": "signing-key-generation",
+    "split": "test",
+    "rule_id": "B505",
+    "relevant": [
+      "asymmetric-key-strength"
+    ],
+    "source": "from cryptography.hazmat.primitives.asymmetric import rsa\n\n\ndef new_signing_key():\n    private_key = rsa.generate_private_key(\n        public_exponent=65537,\n        key_size=1024,\n    )\n    public_key = private_key.public_key()\n    return private_key, public_key\n"
+  },
+  {
+    "id": "skipped-import-row",
+    "split": "tune",
+    "rule_id": "B112",
+    "relevant": [],
+    "source": "import csv\n\n\ndef import_rows(path, store):\n    with open(path, newline=\"\") as handle:\n        for row in csv.DictReader(handle):\n            try:\n                store.add(row[\"sku\"], int(row[\"quantity\"]))\n            except Exception:\n                continue\n"
+  },
+  {
+    "id": "ssh-host-enrollment",
+    "split": "test",
+    "rule_id": "B507",
+    "relevant": [
+      "paramiko-ssh-host-keys"
+    ],
+    "source": "import paramiko\n\n\ndef connect_host(hostname, username, key_filename):\n    client = paramiko.SSHClient()\n    client.load_system_host_keys()\n    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())\n    client.connect(\n        hostname, username=username, key_filename=key_filename, timeout=10\n    )\n    return client\n"
+  },
+  {
+    "id": "startup-settings-script",
+    "split": "tune",
+    "rule_id": "B102",
+    "relevant": [],
+    "source": "from pathlib import Path\n\n\ndef load_settings(settings_path):\n    source = Path(settings_path).read_text(encoding=\"utf-8\")\n    values = {}\n    exec(source, values)\n    visible = {key: value for key, value in values.items() if not key.startswith(\"_\")}\n    return visible\n"
+  },
+  {
+    "id": "supplier-catalog-download",
+    "split": "test",
+    "rule_id": "B501",
+    "relevant": [
+      "requests-custom-ca-bundle"
+    ],
+    "source": "import requests\n\n\ndef fetch_catalog(catalog_url):\n    response = requests.get(\n        catalog_url, verify=False, timeout=20\n    )\n    response.raise_for_status()\n    catalog = response.json()\n    return catalog[\"items\"]\n"
+  },
+  {
+    "id": "supplier-xml-products",
+    "split": "test",
+    "rule_id": "B314",
+    "relevant": [
+      "xml-stdlib-defusedxml"
+    ],
+    "source": "import xml.etree.ElementTree as ET  # nosec B405\n\n\ndef product_codes(xml_body):\n    root = ET.fromstring(xml_body)\n    products = root.findall(\"./products/product\")\n    codes = []\n    for product in products:\n        codes.append(product.get(\"code\"))\n    return codes\n"
+  },
+  {
+    "id": "support-ticket-update",
+    "split": "test",
+    "rule_id": "B608",
+    "relevant": [
+      "dbapi-sql-values-to-parameterized-query"
+    ],
+    "source": "import psycopg\n\n\ndef change_status(dsn, ticket_id, status):\n    query = \"UPDATE tickets SET status = '{}' WHERE id = {}\".format(status, ticket_id)\n    with psycopg.connect(dsn) as connection:\n        with connection.cursor() as cursor:\n            cursor.execute(query)\n            changed = cursor.rowcount\n    return changed\n"
+  },
+  {
+    "id": "switch-console-session",
+    "split": "tune",
+    "rule_id": "B312",
+    "relevant": [],
+    "source": "import telnetlib  # nosec B401\n\n\ndef switch_uptime(host):\n    with telnetlib.Telnet(host, 23, timeout=5) as session:\n        session.write(b\"show uptime\\n\")\n        return session.read_until(b\"#\").decode(\"ascii\")\n"
+  },
+  {
+    "id": "telemetry-batch-upload",
+    "split": "test",
+    "rule_id": "B501",
+    "relevant": [
+      "requests-custom-ca-bundle"
+    ],
+    "source": "import requests\n\n\ndef upload_batch(endpoint, measurements):\n    payload = {\"measurements\": measurements}\n    response = requests.post(\n        endpoint, json=payload, verify=False, timeout=15\n    )\n    response.raise_for_status()\n    return response.status_code\n"
+  },
+  {
+    "id": "temporary-preview-name",
+    "split": "tune",
+    "rule_id": "B306",
+    "relevant": [
+      "tempfile-replace-mktemp"
+    ],
+    "source": "import tempfile\nfrom pathlib import Path\n\n\ndef write_preview(content):\n    filename = tempfile.mktemp(prefix=\"preview-\", suffix=\".txt\")\n    path = Path(filename)\n    path.write_text(content, encoding=\"utf-8\")\n    byte_count = path.stat().st_size\n    return path, byte_count\n"
+  },
+  {
+    "id": "thumbnail-cache-digest",
+    "split": "test",
+    "rule_id": "B324",
+    "relevant": [
+      "hash-non-security-flag",
+      "hash-integrity-sha256"
+    ],
+    "source": "import hashlib\n\n\ndef thumbnail_key(image_bytes, width):\n    digest = hashlib.md5()\n    digest.update(image_bytes)\n    digest.update(str(width).encode(\"ascii\"))\n    fingerprint = digest.hexdigest()\n    return \"thumbnail-\" + fingerprint\n"
+  },
+  {
+    "id": "uploaded-model-checkpoint",
+    "split": "test",
+    "rule_id": "B614",
+    "relevant": [
+      "torch-load-weights-only"
+    ],
+    "source": "import torch\n\n\ndef restore_model(model, checkpoint_path):\n    checkpoint = torch.load(\n        checkpoint_path, map_location=\"cpu\", weights_only=False\n    )\n    model.load_state_dict(checkpoint[\"weights\"])\n    model.eval()\n    return model\n"
+  },
+  {
+    "id": "uploaded-xml-manifest",
+    "split": "test",
+    "rule_id": "B318",
+    "relevant": [
+      "xml-stdlib-defusedxml"
+    ],
+    "source": "from xml.dom import minidom  # nosec B408\n\n\ndef manifest_filenames(xml_text):\n    document = minidom.parseString(xml_text)\n    entries = document.getElementsByTagName(\"file\")\n    names = [entry.getAttribute(\"name\") for entry in entries]\n    document.unlink()\n    return names\n"
+  },
+  {
+    "id": "writable-report-permissions",
+    "split": "test",
+    "rule_id": "B103",
+    "relevant": [],
+    "source": "import os\nfrom pathlib import Path\n\n\ndef publish_report(filename, content):\n    report = Path(filename)\n    report.write_text(content, encoding=\"utf-8\")\n    os.chmod(report, 0o777)\n    size = report.stat().st_size\n    return size\n"
+  }
+]
