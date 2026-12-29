@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from evals.__main__ import build_parser, guide_modes
 from evals.manifest import CASES_ROOT, load_cases
 from evals.osv_replay import OSVRecording, load_recordings, pin_key, replay_transport
 from evals.report import git_commit
@@ -133,3 +134,19 @@ def test_a_report_names_uncommitted_backend_changes(tmp_path: Path) -> None:
 
     (tmp_path / "backend" / "new_case.py").write_text("")
     assert git_commit(tmp_path).endswith("-dirty")
+
+
+@pytest.mark.parametrize(
+    ("arguments", "modes"),
+    [
+        ([], ["rule"]),
+        (["--guides", "off"], ["off"]),
+        (["--guides", "off", "--guides", "model"], ["off", "model"]),
+    ],
+)
+def test_guides_follow_the_configured_setting_unless_named(
+    monkeypatch: pytest.MonkeyPatch, arguments: list[str], modes: list[str]
+) -> None:
+    monkeypatch.setenv("OROD_GUIDE_RETRIEVAL", "rule")
+
+    assert guide_modes(build_parser().parse_args(["run", *arguments])) == modes
