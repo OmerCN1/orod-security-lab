@@ -79,8 +79,8 @@ export function ScanForm({
           {selected && <p className="field-help">{selected.detail}</p>}
           {!selected && fallback && !fallback.available && (
             <p className="field-help" style={{ color: 'var(--hold)' }}>
-              {fallback.id} is not available: {fallback.detail}. A scan that needs the model will
-              fail.
+              {fallback.id} is not available: {fallback.detail}. A scan still
+              reports findings, but only a fallback model could write a patch.
             </p>
           )}
         </div>

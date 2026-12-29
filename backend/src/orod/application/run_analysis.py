@@ -101,6 +101,10 @@ class RunCoordinator:
                     run.validation is not None and run.validation.passed
                 ):
                     raise ReviewNotAllowedError("approval requires a patch that passed validation")
+                if submission.decision == ReviewDecision.RETRY and not (
+                    run.review is not None and run.review.can_retry
+                ):
+                    raise ReviewNotAllowedError("nothing to retry: no model was unavailable")
                 review_round = run.review.requested_at if run.review is not None else None
                 pausing = self._tasks.get(run_id) if self._is_active(run_id) else None
                 if pausing is not None and (

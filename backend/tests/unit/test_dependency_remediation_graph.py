@@ -174,6 +174,9 @@ class Registry:
     def __init__(self, provider: RecordingProvider) -> None:
         self.provider = provider
 
+    def candidates(self, model: str | None) -> list[str]:
+        return [model or "fake"]
+
     def for_model(self, model: str | None) -> RecordingProvider:
         return self.provider
 

@@ -5,10 +5,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 
 from orod import __version__
-from orod.api.dependencies import get_llm, get_runner, get_settings
+from orod.api.dependencies import get_llm, get_llm_registry, get_runner, get_settings
 from orod.config import Settings
 from orod.domain.models import HealthComponent, HealthResponse
-from orod.ports.llm import LLMProvider
+from orod.ports.llm import LLMProvider, LLMProviderRegistry
 
 router = APIRouter(tags=["health"])
 
@@ -17,6 +17,7 @@ router = APIRouter(tags=["health"])
 async def health(
     settings: Annotated[Settings, Depends(get_settings)],
     llm: Annotated[LLMProvider, Depends(get_llm)],
+    registry: Annotated[LLMProviderRegistry, Depends(get_llm_registry)],
     runner: Annotated[Any, Depends(get_runner)],
 ) -> HealthResponse:
     workspace = settings.workspace_root.resolve()
@@ -35,11 +36,16 @@ async def health(
             detail="authenticated" if gh_result.return_code == 0 else "authentication required",
         ),
     }
+    models = {"chat": settings.chat_model, "embedding": settings.embedding_model}
+    for fallback in registry.candidates(None)[1:]:
+        fallback_ok, fallback_detail = await registry.for_model(fallback).health()
+        components["fallback_model"] = HealthComponent(ok=fallback_ok, detail=fallback_detail)
+        models["fallback"] = fallback
     required_ok = components["database"].ok and components["git"].ok
     all_ok = all(component.ok for component in components.values())
     return HealthResponse(
         status="ok" if all_ok else "degraded" if required_ok else "unavailable",
         components=components,
-        models={"chat": settings.chat_model, "embedding": settings.embedding_model},
+        models=models,
         version=__version__,
     )

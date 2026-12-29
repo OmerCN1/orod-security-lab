@@ -6,6 +6,12 @@ Phase 9 — Agent-centred dashboard
 
 ## Completed
 
+- Model outage recovery (ADR 0013, Phase 1 of the plan below). A model that does not answer
+  is asked again with a growing pause, then `OROD_FALLBACK_MODEL` takes over; the patch
+  records which model wrote it. When nothing answers, the run keeps its findings, skips
+  validation and offers a `retry` decision that needs no new scan. The dashboard shows each
+  step, and the services list shows the fallback model.
+
 - Model-call groundwork (Phase 0 of
   `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`).
   Ollama calls now state their context window (`OROD_OLLAMA_NUM_CTX`, 16384); without it
@@ -286,8 +292,10 @@ Phase 9 — Agent-centred dashboard
 
 ## Next Exact Task
 
-- Phase 1 of the plan above: classify model errors as transient or permanent, retry with a
-  total time limit, then fall back to a configured second model, and show it on the dashboard.
+- Phase 2 of `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`: about 12 harder
+  corpus cases with a separate attack test each, before any retrieval work, so that the
+  effect of retrieval can be measured. Decide first how Semgrep rules and framework
+  packages become available to the offline harness.
 - Decide whether repository suppression comments (`# nosec`, `# nosemgrep`) should be
   ignored (`bandit --ignore-nosec`, `semgrep --disable-nosem`): they let repository
   content hide findings. Measure the corpus before and after.
@@ -331,6 +339,8 @@ Phase 9 — Agent-centred dashboard
 - Flask and Paramiko are not installed in the fixture environment. The regression tests of
   `flask-debug-enabled` and `paramiko-auto-add-host-key` run against small stand-ins, so
   they guard the code's own behaviour, not its use of the real library.
+- A fallback model served by the same Ollama does not help when Ollama itself is down.
+- A run does not show token counts, so usage per model is only visible in an eval report.
 - A prompt longer than `OROD_OLLAMA_NUM_CTX` is still cut by Ollama without an error; OROD
   does not measure the prompt before sending it.
 - A Starlette deprecation warning recommends future TestClient migration from `httpx` to `httpx2`.
@@ -340,6 +350,14 @@ Phase 9 — Agent-centred dashboard
 
 ## Last Verified Commands
 
+- Model outage recovery: `uv run --no-sync pytest -q` by directory — unit 237, integration
+  114 and e2e 26 passed; the opt-in Docker test was skipped because Docker was not running.
+  Ruff and strict mypy (81 source files) passed. `npx vitest run` — 81 passed; ESLint and
+  build passed. `python -m evals run --model qwen2.5-coder:14b` — 15/17, every case and token
+  count equal to the run before the change; the deterministic baseline matches.
+  Live, through a proxy in front of the real Ollama: with `qwen2.5-coder:14b` cut off,
+  `qwen3-vl:8b-instruct` wrote, repaired and passed the patch; with everything cut off, the
+  run waited, and "Try again" after reconnecting produced a validated patch without a scan.
 - Model-call groundwork: `python -m evals run --model qwen2.5-coder:14b` on the unmodified
   commit `bc08d3d` reproduced the published suite exactly (15/17, 13,437 tokens). After the
   change: 15/17, the same two failures, no regressions, 13,942 tokens; the deterministic

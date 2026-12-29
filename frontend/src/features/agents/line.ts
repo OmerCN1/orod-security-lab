@@ -104,7 +104,16 @@ export function terminusOf(events: RunEvent[], live: boolean, decidable: boolean
       event.agent === 'reviewer' &&
       (event.event_type === 'agent_started' || event.event_type === 'agent_completed'),
   )
+  // Closing or leaving a round that never had a patch is not a verdict on one.
+  const asked = findLast(
+    events,
+    (event) => event.agent === 'reviewer' && event.event_type === 'agent_started',
+  )
+  const noModel = 'No model answered, so there is no patch.'
   if (review?.event_type === 'agent_completed') {
+    if (review.payload.decision === 'reject' && asked?.payload.can_retry === true) {
+      return { state: 'closed', title: 'No pull request', detail: noModel }
+    }
     if (review.payload.decision === 'reject') {
       return { state: 'closed', title: 'No pull request', detail: 'You rejected the patch.' }
     }
@@ -114,6 +123,9 @@ export function terminusOf(events: RunEvent[], live: boolean, decidable: boolean
   }
   // A review that was sent back is over; only one with no later work is still waiting.
   if (review?.event_type === 'agent_started' && decidable) {
+    if (review.payload.can_retry === true) {
+      return { state: 'locked', title: 'Draft PR locked', detail: noModel }
+    }
     return review.payload.validation_passed === true
       ? { state: 'ready', title: 'Draft PR', detail: 'Opens when you approve the patch.' }
       : { state: 'locked', title: 'Draft PR locked', detail: 'The patch did not pass validation.' }

@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     llm_max_output_tokens: int = 16_000
     llm_timeout_seconds: int = 180
+    # Asked when the run's own model cannot answer. Empty means no fallback. A `claude-*`
+    # model here sends source code to Anthropic, so it is never chosen by default.
+    fallback_model: str = ""
+    # Calls to one model before moving on, and the first pause between them (it doubles).
+    llm_max_calls: int = Field(default=3, ge=1, le=10)
+    llm_retry_delay_seconds: float = Field(default=1.0, ge=0)
     use_llm: bool = True
     # When true the graph pauses before publishing and waits for a human decision.
     # Headless callers (test suite, evaluation harness) turn this off explicitly.

@@ -64,5 +64,12 @@ class CachingLLMProviderRegistry:
             self._by_model[model] = provider
         return provider
 
+    def candidates(self, model: str | None) -> list[str]:
+        first = model or self._settings.chat_model
+        fallback = self._settings.fallback_model
+        if not self._settings.use_llm or not fallback or fallback == first:
+            return [first]
+        return [first, fallback]
+
     def known_models(self) -> list[str]:
         return sorted(self._by_model)

@@ -76,7 +76,7 @@ pause survives a backend restart.
 `POST /runs/{id}/review` accepts:
 
 ```json
-{ "decision": "approve" | "reject" | "regenerate", "feedback": "optional text" }
+{ "decision": "approve" | "reject" | "regenerate" | "retry", "feedback": "optional text" }
 ```
 
 - `approve` resumes the graph through the publish node. **Refused with HTTP 422 unless
@@ -85,6 +85,10 @@ pause survives a backend restart.
 - `reject` completes the run without publishing.
 - `regenerate` requires `feedback` and sends the developer agent back with that
   instruction. Human revisions are counted separately from the automatic repair budget.
+
+- `retry` asks the models again without a new scan. **Refused with HTTP 422 unless
+  `review.can_retry` is true**, which means no model answered: there is no patch, and the
+  run's `model_error` says why (ADR 0013).
 
 Other responses: `404` when the run does not exist, `409` when the run is not waiting
 for a decision (or one is already being applied), `422` for an invalid submission.
@@ -112,7 +116,8 @@ judged by the post-patch scan (ADR 0007), not by these checks.
 ## Other
 
 - `POST /vulnerability-index/sync` — check OSV and cache advisories.
-- `GET /health` — component readiness.
+- `GET /health` — component readiness. With `OROD_FALLBACK_MODEL` set it also lists
+  `fallback_model`.
 
 ## Streaming
 
@@ -122,6 +127,10 @@ with the `after` query parameter. The header wins when both are present, because
 what an automatic browser reconnect sends. The stream replays persisted events from the
 cursor before streaming new ones, and ends only when the run reaches a terminal status;
 `awaiting_review` is not terminal, so a paused run keeps its stream open.
+
+A failed model call is a `developer` event with `payload.recovery`: `retry` (`model`, `call`,
+`max_calls`), `fallback` (`model`, `next_model`) or `unavailable`, each with a `reason`.
+`patch` events and the stored patch carry `author`, the model that wrote it.
 
 Completed runs include duration, finding counts by severity, patch/validation success,
 repair-attempt count, human revision count, the review decision, and PR creation in the

@@ -98,3 +98,28 @@ describe('the way to a pull request', () => {
     expect(terminusOf([], false, false).state).toBe('idle')
   })
 })
+
+describe('a run without a model', () => {
+  const waiting = () => event('reviewer', 'agent_started', { validation_passed: false, can_retry: true })
+
+  it('does not claim that a patch failed validation', () => {
+    const terminus = terminusOf([waiting()], false, true)
+    expect(terminus.state).toBe('locked')
+    expect(terminus.detail).toBe('No model answered, so there is no patch.')
+  })
+
+  it('does not say you rejected a patch that never existed', () => {
+    const closed = event('reviewer', 'agent_completed', { decision: 'reject' })
+    expect(terminusOf([waiting(), closed], false, false).detail).toBe('No model answered, so there is no patch.')
+  })
+
+  it('does not count a retry as a patch that was sent back', () => {
+    const events = [
+      event('developer', 'agent_started'),
+      waiting(),
+      event('reviewer', 'agent_completed', { decision: 'retry' }),
+      event('developer', 'agent_started'),
+    ]
+    expect(countReturns(events)).toEqual({ fromValidator: 0, fromReviewer: 0 })
+  })
+})

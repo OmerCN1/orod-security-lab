@@ -6,7 +6,7 @@ from fastapi import Request
 
 from orod.application.run_analysis import RunCoordinator
 from orod.config import Settings
-from orod.ports.llm import LLMProvider
+from orod.ports.llm import LLMProvider, LLMProviderRegistry
 from orod.ports.repository import RepositoryProvider
 from orod.ports.scanners import VulnerabilityProvider
 from orod.ports.storage import RunStore
@@ -30,6 +30,10 @@ def get_vulnerability_provider(request: Request) -> VulnerabilityProvider:
 
 def get_llm(request: Request) -> LLMProvider:
     return cast(LLMProvider, request.app.state.llm)
+
+
+def get_llm_registry(request: Request) -> LLMProviderRegistry:
+    return cast(LLMProviderRegistry, request.app.state.llm_registry)
 
 
 def get_runner(request: Request) -> Any:

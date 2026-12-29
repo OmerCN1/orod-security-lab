@@ -7,6 +7,7 @@ from orod.application.run_analysis import RunCoordinator
 from orod.domain.errors import ReviewNotAllowedError, ReviewNotPendingError, RunNotFoundError
 from orod.domain.events import RunEvent
 from orod.domain.models import (
+    ReviewRequest,
     ReviewSubmission,
     RunRecord,
     RunStatus,
@@ -108,3 +109,18 @@ async def test_unknown_run_is_reported_as_missing() -> None:
 
     with pytest.raises(RunNotFoundError):
         await coordinator.submit_review("run-1", ReviewSubmission(decision="reject"))
+
+
+@pytest.mark.parametrize("can_retry", [True, False])
+async def test_retry_needs_a_round_that_offers_it(can_retry: bool) -> None:
+    run = paused_run(validation_passed=False)
+    run.review = ReviewRequest(can_retry=can_retry)
+    coordinator, _, graph = make_coordinator(run)
+
+    if can_retry:
+        await coordinator.submit_review("run-1", ReviewSubmission(decision="retry"))
+        await drain(coordinator)
+        assert graph.invocations[0].resume["decision"] == "retry"
+    else:
+        with pytest.raises(ReviewNotAllowedError, match="no model was unavailable"):
+            await coordinator.submit_review("run-1", ReviewSubmission(decision="retry"))

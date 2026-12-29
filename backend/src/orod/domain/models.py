@@ -51,6 +51,8 @@ class ReviewDecision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     REGENERATE = "regenerate"
+    # Only when no model could be reached: ask again, without a new scan.
+    RETRY = "retry"
 
 
 class FindingSource(StrEnum):
@@ -164,6 +166,8 @@ class PatchProposal(BaseModel):
     # Set by model-backed providers. The diff is rendered from them against the
     # workspace before any safety gate runs; deterministic codemods supply a diff.
     edits: list[FileEdit] = Field(default_factory=list)
+    # The model that wrote it, or the built-in rewrite. None for a dependency change alone.
+    author: str | None = None
 
 
 class DependencyUpgrade(BaseModel):
@@ -249,6 +253,8 @@ class ReviewRequest(BaseModel):
     validation_passed: bool = False
     validation_summary: str = ""
     can_approve: bool = False
+    # True when there is no patch because no model answered, so asking again makes sense.
+    can_retry: bool = False
     revision_count: int = 0
     requested_at: datetime = Field(default_factory=utc_now)
 
@@ -352,6 +358,8 @@ class RunRecord(BaseModel):
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
     error: str | None = None
+    # Why no model could write a patch. The run itself did not fail: its findings stand.
+    model_error: str | None = None
     repository: RepositorySnapshot | None = None
     findings: list[Finding] = Field(default_factory=list)
     # Per-scanner outcome of the initial scan; empty until the scan has run.

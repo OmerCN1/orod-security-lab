@@ -58,6 +58,8 @@ def build_settings(workspace: Path, model: str, use_llm: bool, command_timeout: 
         fixture_root=CASES_ROOT,
         chat_model=model,
         use_llm=use_llm,
+        # A suite measures one model; an answer from another one would be credited to it.
+        fallback_model="",
         # The harness is headless: the review node must decide automatically, or every
         # case would interrupt and sit until its timeout.
         require_human_approval=False,
@@ -177,7 +179,8 @@ async def run_case(app: FastAPI, case: EvalCase, timeout_seconds: float) -> Case
 
     result.run_id = record.id
     result.run_status = record.status.value
-    result.error = record.error
+    # A run that ended because the model was gone says nothing about that model's patches.
+    result.error = record.error or record.model_error
     result.duration_ms = (
         record.metrics.duration_ms
         if record.metrics

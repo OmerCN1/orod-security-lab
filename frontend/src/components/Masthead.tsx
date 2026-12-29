@@ -17,6 +17,7 @@ const SERVICE_NAMES: Record<string, string> = {
   database: 'Database',
   chroma: 'Chroma',
   ollama: 'Ollama',
+  fallback_model: 'Fallback model',
   git: 'Git',
   github: 'GitHub',
 }

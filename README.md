@@ -26,7 +26,7 @@ fixable cases** in its own test corpus, with no regressions. See [Evaluation](#e
 - [What makes it different](#what-makes-it-different)
 - [How a run works](#how-a-run-works)
 - [The dashboard](#the-dashboard)
-- [Under the hood](#under-the-hood): [detection](#detection), [retrieval](#where-rag-fits), [patches](#patches), [validation](#validation), [review and publishing](#review-and-publishing)
+- [Under the hood](#under-the-hood): [detection](#detection), [retrieval](#where-rag-fits), [patches](#patches), [model outages](#when-the-model-does-not-answer), [validation](#validation), [review and publishing](#review-and-publishing)
 - [Architecture](#architecture) and [technology](#technology)
 - [Evaluation](#evaluation)
 - [Quick start](#quick-start)
@@ -48,6 +48,8 @@ fixable cases** in its own test corpus, with no regressions. See [Evaluation](#e
   break anything that worked.
 - **A failed scan is never reported as clean.** Each scanner's outcome is recorded, and a
   run with a missing scanner is shown as incomplete.
+- **A missing model does not end the run.** The call is repeated, then a fallback model
+  takes over. If nothing answers, the findings are kept and one click tries again.
 - **A person decides.** The graph pauses before publishing. Approval is refused for a patch
   that did not pass validation, once in the API and again in the graph.
 - **It is measured.** 21 controlled cases go through the real pipeline, and CI fails if the
@@ -96,7 +98,7 @@ stations and cannot reach the pull request until the signals are clear.
 - **Patch.** A side-by-side diff for each changed file, with the explanation.
 - **Agent details.** Every scanner, attempt and check, plus the raw event log.
 - **Decision bar.** Approve, send back or reject. Approve is locked, with the reason, when
-  validation failed.
+  validation failed. When no model answered, it offers to try again instead.
 - **Replay.** Any finished run can be played again from its recorded events.
 
 Colour is used only for state, and every state also has an icon. There are light and dark
@@ -155,6 +157,19 @@ change to the same patch
 If a repair is needed, the model is told what its previous attempt changed and what
 validation reported. Your note for a sent-back patch goes to the same place, marked as
 reviewer feedback.
+
+### When the model does not answer
+
+| What happens | What OROD does |
+|---|---|
+| The connection drops or the server reports an error | Asks again, up to three times, with a growing pause |
+| The call takes too long, the model is missing or the key is wrong | Does not repeat it; moves on at once |
+| The first model is out | Asks `OROD_FALLBACK_MODEL`, if you set one |
+| No model answers | Keeps the findings and waits. **Try again** asks the model without a new scan |
+
+Each step is shown on the run line, and the patch names the model that wrote it. A fallback
+in the same Ollama cannot help when Ollama itself is down
+([ADR 0013](docs/decisions/0013-model-outage-recovery.md)).
 
 ### Validation
 
@@ -476,6 +491,7 @@ the most important ones; [`.env.example`](.env.example) has more.
 | `OROD_OLLAMA_BASE_URL` | `http://localhost:11434` | Where Ollama runs |
 | `OROD_OLLAMA_NUM_CTX` | `16384` | Context window requested from Ollama, in tokens |
 | `OROD_LLM_TIMEOUT_SECONDS` | `180` | Time limit for one model call |
+| `OROD_FALLBACK_MODEL` | *(empty)* | Model asked when the first one does not answer |
 | `OROD_ANTHROPIC_API_KEY` | *(empty)* | Needed for `claude-*` models |
 | `OROD_USE_LLM` | `true` | `false` uses only the built-in rewrites |
 | `OROD_ENABLE_EXTERNAL_SCANNERS` | `true` | `false` turns Semgrep off |
@@ -495,7 +511,7 @@ the most important ones; [`.env.example`](.env.example) has more.
 
 **What leaves your machine.** Package names and versions go to OSV. Semgrep downloads its
 rules. GitHub is contacted to clone and publish. Source code is sent to a model provider
-only if you choose a Claude model.
+only if you choose a Claude model, for a run or as the fallback.
 
 **What protects your machine and repository:**
 

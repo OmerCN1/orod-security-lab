@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 import anthropic
 from anthropic import AsyncAnthropic, transform_schema
 
@@ -10,6 +14,11 @@ from orod.adapters.llm.prompts import (
     to_patch_proposal,
 )
 from orod.adapters.llm.usage import UsageRecorder
+from orod.domain.errors import (
+    ModelConfigurationError,
+    ModelTimeoutError,
+    ModelUnavailableError,
+)
 from orod.domain.models import EditProposal, Finding, PatchProposal, RepositorySnapshot
 
 # Hosted models this adapter is wired for. Keep in step with the pricing table the
@@ -21,6 +30,32 @@ SUPPORTED_MODELS: tuple[str, ...] = (
 )
 
 EDIT_SCHEMA = transform_schema(EditProposal)
+
+
+RETRYABLE_STATUSES = {408, 409, 429}
+
+
+@contextmanager
+def anthropic_failures(model: str, timeout_seconds: float) -> Iterator[None]:
+    """Turn SDK failures into model errors that say whether trying again can help."""
+    try:
+        yield
+    except (anthropic.APITimeoutError, TimeoutError) as exc:
+        raise ModelTimeoutError(
+            f"{model} did not answer within {timeout_seconds:g} seconds"
+        ) from exc
+    except anthropic.APIConnectionError as exc:
+        raise ModelUnavailableError(f"{model}: Anthropic is not reachable") from exc
+    except anthropic.APIStatusError as exc:
+        status = exc.status_code
+        if status in RETRYABLE_STATUSES or status >= 500:
+            raise ModelUnavailableError(f"{model}: Anthropic answered HTTP {status}") from exc
+        raise ModelConfigurationError(
+            f"{model}: Anthropic refused the request with HTTP {status}"
+        ) from exc
+    except TypeError as exc:
+        # Raised by the SDK, instead of an APIError, when no credential source resolves.
+        raise ModelConfigurationError(f"{model}: no Anthropic credentials are configured") from exc
 
 
 class AnthropicLLMProvider(UsageRecorder):
@@ -45,7 +80,10 @@ class AnthropicLLMProvider(UsageRecorder):
         self._client = AsyncAnthropic(
             api_key=api_key or None,
             timeout=float(timeout_seconds),
+            # The run retries and reports each attempt; the SDK would do it silently.
+            max_retries=0,
         )
+        self._timeout_seconds = timeout_seconds
 
     async def health(self) -> tuple[bool, str]:
         try:
@@ -80,13 +118,16 @@ class AnthropicLLMProvider(UsageRecorder):
         with self.timed() as counters:
             # Not `messages.parse`: it validates the text before anyone can look at the
             # stop reason, so a refusal written in prose would read as a malformed answer.
-            response = await self._client.messages.create(
-                model=self._model_name,
-                max_tokens=self._max_output_tokens,
-                system=PATCH_SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": prompt}],
-                output_config={"format": {"type": "json_schema", "schema": EDIT_SCHEMA}},
-            )
+            with anthropic_failures(self._model_name, self._timeout_seconds):
+                # The client's timeout bounds each network read; this bounds the whole call.
+                async with asyncio.timeout(self._timeout_seconds):
+                    response = await self._client.messages.create(
+                        model=self._model_name,
+                        max_tokens=self._max_output_tokens,
+                        system=PATCH_SYSTEM_PROMPT,
+                        messages=[{"role": "user", "content": prompt}],
+                        output_config={"format": {"type": "json_schema", "schema": EDIT_SCHEMA}},
+                    )
             counters["input_tokens"] = int(response.usage.input_tokens or 0)
             counters["output_tokens"] = int(response.usage.output_tokens or 0)
             # A safety decline is an answer, not a malformed one: asking again would not

@@ -22,8 +22,20 @@ class PatchRejectedError(OrodError):
     """A generated patch violated safety constraints."""
 
 
-class ModelTimeoutError(OrodError):
+class ModelError(OrodError):
+    """A model could not be asked for a patch. Its message is safe to show and to store."""
+
+
+class ModelUnavailableError(ModelError):
+    """The model cannot answer right now; the same call may work in a moment."""
+
+
+class ModelTimeoutError(ModelUnavailableError):
     """The model did not answer within the configured time limit."""
+
+
+class ModelConfigurationError(ModelError):
+    """The call cannot work until someone changes something: a missing model, a bad key."""
 
 
 class RunNotFoundError(OrodError):

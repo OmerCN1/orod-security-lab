@@ -100,6 +100,6 @@ class ContainerCommandRunner:
 
     def _copy_input(self, root: Path, destination: Path) -> None:
         """Never mount the original repo, credentials, symlinks or special files."""
-        RepositoryFiles(
-            root, self._settings.max_file_bytes, workspace_root=self._root
-        ).copy_to(destination)
+        RepositoryFiles(root, self._settings.max_file_bytes, workspace_root=self._root).copy_to(
+            destination
+        )

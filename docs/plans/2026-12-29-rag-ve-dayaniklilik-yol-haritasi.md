@@ -1,6 +1,6 @@
 # OROD yol haritası: RAG, dayanıklılık, ikinci model
 
-Tarih: 2026-12-29 · Durum: **taslak, onay bekliyor** · Kod değişikliği yapılmadı.
+Tarih: 2026-12-29 · Durum: **onaylandı** · Faz 0 ve Faz 1 tamamlandı (2026-12-29), commit edilmedi.
 Gemini ve Codex planı kodla karşılaştırarak eleştirdi; kabul edilenler işlendi (en altta).
 
 ## Amaç
@@ -39,7 +39,7 @@ Listede olmayan, incelemede çıkan sorunlar:
 Listeden farkım: zor vakalar RAG'dan **önce** gelmeli, yoksa RAG'ın yararı ölçülemez.
 Dayanıklılık da öne alınmalı: bağımsız ve demoda en görünür parça.
 
-### Faz 0: Zemin (küçük)
+### Faz 0: Zemin (küçük) — tamamlandı
 
 1. Modeli indir, **hiçbir şeye dokunmadan** 15/17'yi yeniden üret:
    `make eval MODELS="--model qwen2.5-coder:14b"`.
@@ -49,7 +49,7 @@ Dayanıklılık da öne alınmalı: bağımsız ve demoda en görünür parça.
 
 **Bitti sayılır:** Önceki ve sonraki sonuç kayıtlı, fark varsa açıklanmış.
 
-### Faz 1: Çökünce toparlanma (orta)
+### Faz 1: Çökünce toparlanma (orta) — tamamlandı
 
 - Hataları ikiye ayır: geçici (bağlantı, zaman aşımı, 5xx) ve kalıcı (model yok, anahtar yanlış).
 - `LLMProvider` portunu saran katman: geçici hatada artan beklemeyle en çok 3 deneme ve toplam süre
@@ -119,7 +119,7 @@ Her fazda testler, gerekirse ADR ve `docs/STATUS.md` güncellenir.
 
 - Vektör veritabanını veya LangGraph'ı değiştirmek, yeni dil desteği.
 - Paralel Developer ajanları: yerelde tek model çalışırken kazanç az, yama çakışması riski var.
-- Yarıda kalan çalışmayı yama adımından sürdürme ve modele test yazdırma: ikisi de ayrı karar ister.
+- Modele test yazdırma: ayrı bir güvenlik kararı ister. (Yama adımını taramasız tekrarlama Faz 1'de eklendi.)
 
 ## Asgari sürüm
 
