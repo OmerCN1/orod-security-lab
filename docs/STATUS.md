@@ -6,6 +6,14 @@ Phase 9 — Agent-centred dashboard
 
 ## Completed
 
+- Applying the guides (follow-up to Phase 3). Fifteen new hard cases, written blind to OROD and
+  its guides, confirm the gain from the guides: 1 to 4 of 15. The two changes meant to raise it
+  did not: a third patch attempt fixed none of 44 cases, so `OROD_MAX_PATCH_ATTEMPTS` exists but
+  stays at 2; leaving out guides for libraries the repository lacks changed no fix and is kept
+  because such a patch cannot run. In the two failing cases that were traced: told that its patch was refused
+  for an undefined name, `qwen2.5-coder:14b` sends the identical edit again.
+- A model that declines after an unusable answer is no longer asked again.
+
 - Fix guides (ADR 0014, Phase 3 of the plan below). 58 guides, written blind to the corpus, are
   found by scanner rule; the run's model picks the one that fits the flagged function, and it
   goes into the patch prompt and the dashboard. `make eval-retrieval` compares six methods on
@@ -313,10 +321,14 @@ Phase 9 — Agent-centred dashboard
 
 ## Next Exact Task
 
-- Help the model apply what it is told. With the right guide most hard cases now fail on the
-  edit itself: an undefined helper, a missing import, an inexact quote of the file. Candidates:
-  a second repair attempt, and not offering a guide whose library the file cannot import.
-  Measure on new cases: the twelve hard ones have now informed this decision.
+- Make a repair differ from the attempt it repairs. Of the 20 cases refused with a guide, 7 end on
+  an unusable edit, mostly an inexact quote of the file, and 4 on an undefined name. Candidates: turn a
+  known failure into an instruction ("add an edit that imports `ast`"), show the nearest text
+  when a quote does not match, and refuse a repair identical to the last patch. Measure on new
+  cases: both hard sets have informed this decision.
+- Decide what the built-in B607 rewrite should do. It resolves the program with
+  `shutil.which`, so a changed `PATH` still decides what runs (`platform-command-search`). A
+  fixed search path closes that, but breaks programs installed elsewhere, such as Homebrew's.
 - Then Phase 4 (parallel scanners) or Phase 5 (a critic model) of
   `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`.
 - Decide whether repository suppression comments (`# nosec`, `# nosemgrep`) should be
@@ -333,9 +345,11 @@ Phase 9 — Agent-centred dashboard
 
 - Validation cannot tell a real fix from one that only silences the scanner; the hard cases
   measure how often that happens. The human review is the only guard.
-- A fix guide can name a package the repository does not have, although the model may not add
-  dependencies (`password-hash-md5` gets the Argon2 guide although one for `hashlib.scrypt`
-  exists).
+- The built-in B607 rewrite passes validation without closing the hole (see the next task).
+- For `password-hash-md5` the model now picks the guide for `usedforsecurity=False`, which passes
+  validation and is unsafe.
+- A Poetry project that declares a library without a lockfile and never imports it counts as not
+  having it.
 - The held-out retrieval queries changed the choice of method, so they no longer test it.
 - `exec-dynamic-code` is solved without guides and lost with them.
 - The Docker isolation test and model suites are not part of CI; CI runs the backend and
@@ -380,6 +394,13 @@ Phase 9 — Agent-centred dashboard
 
 ## Last Verified Commands
 
+- Applying the guides: `python -m evals run --model qwen2.5-coder:14b --guides off --guides model`
+  on 48 cases with a limit of 3 attempts and again, with `--publish`, at the default 2: the same
+  cases fixed and the same unsafe patches in both; 78,440 instead of 101,867 tokens with guides.
+  The version before the change fixed the same 4 of the 15 new cases. All 15 real fixes pass the
+  whole pipeline when a scripted model returns them. Backend unit 357, integration 204 and e2e 26
+  passed, 2 skipped (Docker, one case without a cosmetic fix); Ruff, strict mypy and the
+  deterministic baseline check passed. The frontend is unchanged.
 - Fix guides: `python -m evals run --model qwen2.5-coder:14b --guides off --guides rule --guides
   model --publish` on 33 cases, run twice with the same outcome, guides and token count in every
   case; without guides every outcome equals the previous published run. The deterministic

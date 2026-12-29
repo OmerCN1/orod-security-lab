@@ -81,6 +81,13 @@ but unsafe`. An attack test that cannot run decides nothing, and the case is not
 `tests/integration/test_hard_cases.py` keeps the attack tests honest: each must fail on the
 original and on the cosmetic version, and pass on the real fix.
 
+The hard cases come in two sets. The first twelve were written together with the harness. The
+15 tagged `second-set` were written by another model (Codex) in a folder without OROD, the
+guides or the earlier cases; it got only the rules above and the topics already taken. Before
+any model ran on them, one attack test was made fairer to other fixes, and a sixteenth case was
+dropped because its real fix cannot pass OROD's own policy. Both sets have now been used to
+judge a change, so the next one needs new cases.
+
 Fixture tests are **regression guards, not fix assertions**: they must pass on both the
 vulnerable and the remediated code. Whether the vulnerability was actually removed is
 decided by an independent post-run rescan and, for hard cases, by the attack test - never by
