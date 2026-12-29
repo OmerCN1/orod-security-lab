@@ -7,6 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 
+from orod.domain.guides import FixGuide
+
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
@@ -125,6 +127,8 @@ class Finding(BaseModel):
     advisory_ids: list[str] = Field(default_factory=list)
     references: list[str] = Field(default_factory=list)
     rag_context: list[str] = Field(default_factory=list)
+    # Fix guides shown to the model that writes the patch, best first.
+    guides: list[FixGuide] = Field(default_factory=list)
     deterministic: bool = True
     # OSV findings only: the pinned dependency the advisory matched, and the versions
     # its affected ranges name as fixed for that package. Empty when no fix is known.

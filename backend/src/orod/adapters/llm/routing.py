@@ -66,6 +66,10 @@ class RoutingLLMProvider:
             snapshot, findings, source_files, previous_error, reviewer_feedback
         )
 
+    async def choose_guide(self, finding: str, options: dict[str, str]) -> str | None:
+        # The built-in rewrites read no prompt, so they have no use for a guide.
+        return await self._primary.choose_guide(finding, options) if self._use_llm else None
+
     def usage(self) -> LLMUsage:
         if not self._use_llm:
             return self._offline.usage().merged_with(self._bandit_fallback.usage())

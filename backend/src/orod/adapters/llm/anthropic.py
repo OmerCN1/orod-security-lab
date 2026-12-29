@@ -9,8 +9,11 @@ from anthropic import AsyncAnthropic, transform_schema
 
 from orod.adapters.llm.prompts import (
     PATCH_SYSTEM_PROMPT,
+    build_guide_choice_prompt,
     build_patch_prompt,
+    guide_choice_schema,
     parse_edits,
+    parse_guide_choice,
     to_patch_proposal,
 )
 from orod.adapters.llm.usage import UsageRecorder
@@ -138,3 +141,27 @@ class AnthropicLLMProvider(UsageRecorder):
                 "".join(block.text for block in response.content if block.type == "text")
             )
         return to_patch_proposal(edits)
+
+    async def choose_guide(self, finding: str, options: dict[str, str]) -> str | None:
+        with self.timed() as counters:
+            with anthropic_failures(self._model_name, self._timeout_seconds):
+                async with asyncio.timeout(self._timeout_seconds):
+                    response = await self._client.messages.create(
+                        model=self._model_name,
+                        max_tokens=self._max_output_tokens,
+                        messages=[
+                            {"role": "user", "content": build_guide_choice_prompt(finding, options)}
+                        ],
+                        output_config={
+                            "format": {
+                                "type": "json_schema",
+                                "schema": guide_choice_schema(options),
+                            }
+                        },
+                    )
+            counters["input_tokens"] = int(response.usage.input_tokens or 0)
+            counters["output_tokens"] = int(response.usage.output_tokens or 0)
+            if response.stop_reason == "refusal":
+                return None
+            answer = "".join(block.text for block in response.content if block.type == "text")
+            return parse_guide_choice(answer, options)
