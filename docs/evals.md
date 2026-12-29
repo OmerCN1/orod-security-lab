@@ -10,6 +10,7 @@ make eval                                                  # deterministic basel
 make eval MODELS="--model qwen2.5-coder:14b"               # one model vs the baseline
 make eval MODELS="--model qwen2.5-coder:14b --model claude-opus-5"
 make eval-publish MODELS="--model claude-opus-5"           # also refresh docs/evals/latest.*
+make eval EVAL_ARGS="--tier hard" MODELS="--model qwen2.5-coder:14b"  # hard cases only
 make eval-list                                             # show the corpus
 ```
 
@@ -51,9 +52,37 @@ backend/evals/cases/<case-id>/
 "subprocess imported", next to `B602`). Anything reported that is neither expected nor
 tolerated is a false positive, which is what makes the `clean` control meaningful.
 
+### Hard cases
+
+`"tier": "hard"` marks a case whose fix needs knowledge of the library, not only of the
+flagged line. It exists to measure whether extra guidance helps a model, so it was chosen by
+rules written before any model saw it:
+
+- Bandit finds it, so detection is not what is being tested.
+- It uses only packages that OROD already installs, so no library is replaced by a stand-in.
+- The obvious edit fails: it breaks the behaviour, or silences the scanner and leaves the hole.
+- A correct fix exists that passes the whole pipeline.
+
+Cases are never picked, changed or dropped because of how a model did on them.
+
+A hard case has two more directories next to `repo/`. No run ever reads them:
+
+```text
+  attack/test_attack.py    passes only when the attack no longer works
+  reference/fixed.py       a real fix
+  reference/cosmetic.py    silences the scanner without fixing anything (where one exists)
+```
+
+After the run has ended, the harness runs the attack test against the final workspace. A
+patch that passed validation but fails it is not a fix; the report counts it as `Validated
+but unsafe`. An attack test that cannot run decides nothing, and the case is not met.
+`tests/integration/test_hard_cases.py` keeps the attack tests honest: each must fail on the
+original and on the cosmetic version, and pass on the real fix.
+
 Fixture tests are **regression guards, not fix assertions**: they must pass on both the
 vulnerable and the remediated code. Whether the vulnerability was actually removed is
-decided by an independent post-run rescan, never by the fixture's own tests.
+decided by an independent post-run rescan and, for hard cases, by the attack test - never by
+the fixture's own tests.
 
 ## Metrics
 
@@ -67,7 +96,10 @@ a scanner upgrade that shifts a line does not read as a miss.
 **Remediation**
 
 - `auto-fix rate` - `fix` cases whose patch validated *and* whose finding is gone from an
-  independent rescan, over all `fix` cases
+  independent rescan, over all `fix` cases. A hard case must also pass its attack test
+- `hard cases` - the same count for the hard tier alone
+- `validated but unsafe` - patches the pipeline accepted although the attack test fails: how
+  often OROD's own validation would mislead a reviewer
 - `patch validity rate` - cases where a generated patch applied cleanly (for a model,
   the diff rendered from its edits), over cases where
   generation was attempted; this isolates malformed-diff failures from wrong-fix failures
@@ -112,6 +144,9 @@ A recording is a snapshot of OSV on the day it was made. Re-recording can change
 result; treat that like any other corpus change and explain it.
 
 ## Adding a case
+
+For a hard case, write `attack/` and `reference/` as well and set `"tier": "hard"`; the test
+named above checks them.
 
 1. Create `backend/evals/cases/<case-id>/repo/app.py` with exactly one intended defect.
 2. Add `tests/test_app.py` only if the behaviour survives a correct fix.
