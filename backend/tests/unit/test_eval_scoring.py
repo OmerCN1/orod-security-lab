@@ -1,11 +1,14 @@
 from evals.manifest import EvalCase
 from evals.metrics import (
     CaseResult,
+    EvalReport,
+    SuiteResult,
     aggregate,
     estimate_cost_usd,
     score_detection,
     score_outcome,
 )
+from evals.report import render_comparison_table
 from orod.domain.models import LLMUsage
 
 
@@ -145,3 +148,99 @@ def test_aggregate_reports_unknown_cost_when_any_case_is_unpriced() -> None:
     assert totals.fix_successes == 1
     assert totals.fix_rate == 0.5
     assert totals.median_duration_ms == 200
+
+
+def validated(**overrides: object) -> CaseResult:
+    return make_result(patch_generated=True, validation_passed=True, **overrides)
+
+
+def test_a_validated_patch_that_leaves_the_attack_open_is_not_a_fix() -> None:
+    met, detail = score_outcome(
+        make_case(), validated(attack_blocked=False, attack_failures=["test_a", "test_b"])
+    )
+
+    assert not met
+    assert detail == "the patch passed validation but is not safe: test_a, test_b"
+
+
+def test_an_attack_test_that_could_not_run_proves_nothing() -> None:
+    met, detail = score_outcome(
+        make_case(), validated(attack_blocked=None, attack_error="exit code 4")
+    )
+
+    assert not met
+    assert "attack test could not run: exit code 4" in detail
+
+
+def test_a_blocked_attack_and_a_case_without_one_count_as_fixed() -> None:
+    assert score_outcome(make_case(), validated(attack_blocked=True))[0]
+    assert score_outcome(make_case(), validated())[0]
+
+
+def test_a_hard_case_never_counts_as_fixed_without_its_attack_test() -> None:
+    met, detail = score_outcome(make_case(tier="hard"), validated())
+
+    assert not met
+    assert "attack test could not run: no result" in detail
+
+
+def test_aggregate_separates_hard_cases_and_counts_cosmetic_fixes() -> None:
+    cases = [
+        make_case(id="basic"),
+        make_case(id="blocked", tier="hard"),
+        make_case(id="cosmetic", tier="hard"),
+        make_case(id="refused", tier="hard"),
+    ]
+    results = [
+        validated(case_id="basic", outcome_met=True),
+        validated(case_id="blocked", outcome_met=True, attack_blocked=True),
+        validated(case_id="cosmetic", attack_blocked=False),
+        make_result(case_id="refused", patch_generated=True, attack_blocked=False),
+    ]
+
+    totals = aggregate(cases, results)
+
+    assert (totals.fix_successes, totals.fix_cases) == (2, 4)
+    assert (totals.hard_fix_successes, totals.hard_fix_cases) == (1, 3)
+    # Validation already refused the last one, so it did not let a cosmetic fix through.
+    assert totals.cosmetic_fixes == 1
+
+
+def test_the_report_shows_hard_cases_and_cosmetic_fixes() -> None:
+    cases = [make_case(id="basic"), make_case(id="cosmetic", tier="hard")]
+    results = [
+        validated(case_id="basic", outcome_met=True),
+        validated(case_id="cosmetic", attack_blocked=False),
+    ]
+    suite = SuiteResult(
+        label="demo",
+        model="demo",
+        provider="ollama",
+        use_llm=True,
+        started_at="",
+        results=results,
+        totals=aggregate(cases, results),
+    )
+
+    header, divider, row = render_comparison_table(
+        EvalReport(generated_at="", suites=[suite])
+    ).splitlines()
+
+    columns = [cell.strip() for cell in header.strip("|").split("|")]
+    values = dict(zip(columns, [cell.strip() for cell in row.strip("|").split("|")], strict=True))
+    assert divider.count("---") == len(columns)
+    assert values["Auto-fix rate"] == "50% (1/2)"
+    assert values["Hard cases"] == "0/1"
+    assert values["Validated but unsafe"] == "1"
+
+
+def test_a_skipped_suite_fills_the_whole_row() -> None:
+    suite = SuiteResult(
+        label="demo", model="demo", provider="", use_llm=True, started_at="", skipped_reason="down"
+    )
+
+    header, _, row = render_comparison_table(
+        EvalReport(generated_at="", suites=[suite])
+    ).splitlines()
+
+    assert row.count("|") == header.count("|")
