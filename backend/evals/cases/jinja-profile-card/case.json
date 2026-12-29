@@ -1,0 +1,21 @@
+{
+  "id": "jinja-profile-card",
+  "title": "Member profile HTML rendering",
+  "cwe": "CWE-79",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B701",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "An explicit safe filter bypasses environment autoescaping, requiring review of both template expressions and environment configuration."
+}

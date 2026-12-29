@@ -1,0 +1,21 @@
+{
+  "id": "member-badge-markup",
+  "title": "Member badge markup assembly",
+  "cwe": "CWE-79",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B704",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Markup must distinguish trusted literal structure from untrusted substitutions by using escaping-aware formatting."
+}
