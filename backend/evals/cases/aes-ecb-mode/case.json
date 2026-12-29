@@ -1,0 +1,19 @@
+{
+  "id": "aes-ecb-mode",
+  "title": "notes encrypted with AES in ECB mode",
+  "cwe": "CWE-327",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B305",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "cryptography"
+  ],
+  "rationale": "The mode needs a fresh nonce stored with the message, so encrypt and decrypt change together."
+}

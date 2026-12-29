@@ -6,6 +6,14 @@ Phase 9 — Agent-centred dashboard
 
 ## Completed
 
+- Hard evaluation cases (Phase 2 of the plan below). Twelve cases whose fix needs knowledge
+  of the library, each with a hidden attack test that runs after the run has ended, a real
+  fix and, for eleven, a cosmetic fix that silences the scanner. All eleven cosmetic fixes
+  pass OROD's own validation; only the attack test exposes them. The report gained `Hard
+  cases` and `Validated but unsafe`, and marks results from uncommitted backend code.
+  Published without retrieval: `qwen2.5-coder:14b` 15/17 basic, 0/12 hard, 2 validated but
+  unsafe (`password-hash-md5`, `tls-legacy-context`).
+
 - Model outage recovery (ADR 0013, Phase 1 of the plan below). A model that does not answer
   is asked again with a growing pause, then `OROD_FALLBACK_MODEL` takes over; the patch
   records which model wrote it. When nothing answers, the run keeps its findings, skips
@@ -292,10 +300,10 @@ Phase 9 — Agent-centred dashboard
 
 ## Next Exact Task
 
-- Phase 2 of `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`: about 12 harder
-  corpus cases with a separate attack test each, before any retrieval work, so that the
-  effect of retrieval can be measured. Decide first how Semgrep rules and framework
-  packages become available to the offline harness.
+- Phase 3 of `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`: remediation guides
+  by CWE and framework, a retrieval benchmark, then no guide / direct CWE lookup / best
+  retrieval on the hard cases. Write the guides from their sources, not from the cases or
+  their `reference/` files. First bound the length of an Ollama answer (see Known Issues).
 - Decide whether repository suppression comments (`# nosec`, `# nosemgrep`) should be
   ignored (`bandit --ignore-nosec`, `semgrep --disable-nosem`): they let repository
   content hide findings. Measure the corpus before and after.
@@ -308,6 +316,10 @@ Phase 9 — Agent-centred dashboard
 
 ## Known Issues
 
+- Validation cannot tell a real fix from one that only silences the scanner; the hard cases
+  measure how often that happens. The human review is the only guard.
+- An Ollama answer has no length limit. On `shell-pipeline` the model repeats itself until the
+  180-second call limit, so the run ends without a patch instead of using its repair attempt.
 - The Docker isolation test and model suites are not part of CI; CI runs the backend and
   frontend jobs only (both green on GitHub since `55fbcc2`).
 - The dashboard relies on the Vite dev proxy for the API token; a production build
@@ -350,6 +362,11 @@ Phase 9 — Agent-centred dashboard
 
 ## Last Verified Commands
 
+- Hard cases: `python -m evals run --model qwen2.5-coder:14b --publish` — 33 cases, F1 1.00,
+  basic 15/17 as before, hard 0/12; `--tier hard` repeated with the same outcome and output
+  token count in every case. `tests/integration/test_hard_cases.py` passed: every attack test
+  fails on the original and the cosmetic version and passes on the real fix. All twelve real
+  fixes also passed the whole pipeline when a scripted model returned them.
 - Model outage recovery: `uv run --no-sync pytest -q` by directory — unit 237, integration
   114 and e2e 26 passed; the opt-in Docker test was skipped because Docker was not running.
   Ruff and strict mypy (81 source files) passed. `npx vitest run` — 81 passed; ESLint and

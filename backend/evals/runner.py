@@ -14,6 +14,7 @@ from typing import Any, cast
 from fastapi import FastAPI
 from pydantic import SecretStr
 
+from evals.attack import AttackResult, attack_command, interpret_attack
 from evals.manifest import CASES_ROOT, EvalCase
 from evals.metrics import (
     CaseResult,
@@ -33,6 +34,7 @@ from orod.domain.errors import RunAlreadyFinishedError
 from orod.domain.findings import deduplicate_findings
 from orod.domain.models import Finding, FindingSource, RunCreate, RunRecord
 from orod.main import create_app
+from orod.ports.execution import CommandRunner
 from orod.ports.llm import LLMProvider
 from orod.ports.repository import RepositoryProvider
 from orod.ports.scanners import SecurityScanner, VulnerabilityProvider
@@ -99,6 +101,10 @@ def _repository(app: FastAPI) -> RepositoryProvider:
     return cast(RepositoryProvider, app.state.repository)
 
 
+def _runner(app: FastAPI) -> CommandRunner:
+    return cast(CommandRunner, app.state.runner)
+
+
 def _scanners(app: FastAPI) -> list[SecurityScanner]:
     return cast(list[SecurityScanner], app.state.scanners)
 
@@ -153,6 +159,28 @@ async def _rescan(app: FastAPI, record: RunRecord) -> list[Finding]:
     return [*deduplicate_findings(findings), *advisories]
 
 
+async def _attack(app: FastAPI, case: EvalCase, record: RunRecord, result: CaseResult) -> None:
+    """Run the hidden attack test against the workspace the run left behind.
+
+    It runs after the run has ended and from outside the workspace, so neither the model nor
+    the repair loop can learn from it.
+    """
+    snapshot = record.repository
+    if case.attack_dir is None or snapshot is None:
+        return
+    command = await _runner(app).run(
+        attack_command(case.attack_dir), Path(snapshot.workspace_path)
+    )
+    outcome = (
+        AttackResult(error="timed out")
+        if command.timed_out
+        else interpret_attack(command.return_code, command.stdout)
+    )
+    result.attack_blocked = outcome.blocked
+    result.attack_failures = outcome.failures
+    result.attack_error = outcome.error
+
+
 async def run_case(app: FastAPI, case: EvalCase, timeout_seconds: float) -> CaseResult:
     result = CaseResult(
         case_id=case.id,
@@ -201,6 +229,8 @@ async def run_case(app: FastAPI, case: EvalCase, timeout_seconds: float) -> Case
         result.residual_target_findings = sorted(
             {item.rule_id for item in case.expected_findings} & remaining
         )
+    if result.patch_generated:
+        await _attack(app, case, record, result)
     if record.repository is not None:
         # The rescan covers the code scanners and OSV, like the initial scan.
         introduced = await introduced_high_risk(

@@ -1,10 +1,14 @@
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from evals.manifest import CASES_ROOT, load_cases
 from evals.osv_replay import OSVRecording, load_recordings, pin_key, replay_transport
+from evals.report import git_commit
 from evals.runner import build_settings
 from orod.adapters.scanners.osv import OSVVulnerabilityAdapter
 from orod.domain.models import PackageDependency
@@ -99,3 +103,33 @@ def test_a_suite_never_falls_back_to_another_model(
     monkeypatch.setenv("OROD_FALLBACK_MODEL", "spare:1b")
 
     assert build_settings(tmp_path, "main:1b", True, 60).fallback_model == ""
+
+
+def test_a_hard_case_without_an_attack_test_is_refused(tmp_path: Path) -> None:
+    case = tmp_path / "unproven"
+    (case / "repo").mkdir(parents=True)
+    manifest = {"id": "unproven", "title": "t", "cwe": "CWE-89", "expected_outcome": "fix"}
+    (case / "case.json").write_text(json.dumps({**manifest, "tier": "hard"}))
+
+    with pytest.raises(ValueError, match="hard case 'unproven' has no attack"):
+        load_cases(tmp_path)
+
+
+def test_a_report_names_uncommitted_backend_changes(tmp_path: Path) -> None:
+    git = shutil.which("git")
+    assert git is not None
+
+    def run(*arguments: str) -> None:
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.test"]
+        subprocess.run([git, *identity, *arguments], cwd=tmp_path, check=True, capture_output=True)  # noqa: S603
+
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "a.py").write_text("")
+    run("init")
+    run("add", ".")
+    run("-c", "commit.gpgsign=false", "commit", "-m", "x")
+    (tmp_path / "notes.txt").write_text("not part of a measurement")
+    assert not git_commit(tmp_path).endswith("-dirty")
+
+    (tmp_path / "backend" / "new_case.py").write_text("")
+    assert git_commit(tmp_path).endswith("-dirty")

@@ -19,7 +19,9 @@ vulnerable, OROD builds the diff, validation decides whether a patch is acceptab
 person decides whether it is published. The model only writes code edits.
 
 With a local model (`qwen2.5-coder:14b`), OROD produces a validated fix for **15 of the 17
-fixable cases** in its own test corpus, with no regressions. See [Evaluation](#evaluation).
+basic cases** in its own test corpus, with no regressions, and for **none of the 12 hard
+cases**, which need knowledge of a library. Closing that gap is the current work. See
+[Evaluation](#evaluation).
 
 ## Contents
 
@@ -52,7 +54,7 @@ fixable cases** in its own test corpus, with no regressions. See [Evaluation](#e
   takes over. If nothing answers, the findings are kept and one click tries again.
 - **A person decides.** The graph pauses before publishing. Approval is refused for a patch
   that did not pass validation, once in the API and again in the graph.
-- **It is measured.** 21 controlled cases go through the real pipeline, and CI fails if the
+- **It is measured.** 33 controlled cases go through the real pipeline, and CI fails if the
   deterministic result gets worse.
 
 ## How a run works
@@ -347,30 +349,42 @@ to the event stream or replay a finished run. More detail is in
 
 ## Evaluation
 
-OROD is measured against a controlled corpus of 21 small repositories. Each has a known
+OROD is measured against a controlled corpus of 33 small repositories. Each has a known
 vulnerability (or none), an expected finding and an expected outcome, and goes through the
 real agent pipeline.
 
 <!-- EVAL_TABLE_START -->
 
-| Model | Detection F1 | Recall | Precision | Auto-fix rate | Patch validity | Policy | Regressions | Median run | Tokens | Cost |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `deterministic-baseline` | 1.00 | 100% | 100% | 12% (2/17) | 17% | 2/2 | 0 | 0.6s | 0 | $0.00 |
-| `qwen2.5-coder:14b` | 1.00 | 100% | 100% | 88% (15/17) | 100% | 2/2 | 0 | 7.6s | 13,437 | $0.00 |
+| Model | Detection F1 | Recall | Precision | Auto-fix rate | Hard cases | Validated but unsafe | Patch validity | Policy | Regressions | Median run | Tokens | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `deterministic-baseline` | 1.00 | 100% | 100% | 7% (2/29) | 0/12 | 0 | 13% | 2/2 | 0 | 0.6s | 0 | $0.00 |
+| `qwen2.5-coder:14b` | 1.00 | 100% | 100% | 52% (15/29) | 0/12 | 2 | 93% | 2/2 | 0 | 16.0s | 28,840 | $0.00 |
 
 <!-- EVAL_TABLE_END -->
 
-- **Auto-fix rate** counts the 17 cases that expect a validated patch.
+- **Auto-fix rate** counts the 29 cases that expect a validated patch: 17 basic, 12 hard.
+- **Hard cases** need more than the flagged line: a sort column that cannot be a bound
+  parameter, a password hash, a TLS context. A hidden attack test decides them.
+- **Validated but unsafe** counts patches that passed OROD's own checks although the attack
+  still works.
 - **Patch validity** is the share of proposed patches that could be applied.
 - **Policy** counts cases where the pipeline should decline and leave the decision to a person.
 - **Regressions** counts patches that introduced a new high or critical finding.
 - The **`deterministic-baseline`** row shows what OROD fixes with no model. Subtract it from
   a model row to see what the model adds.
 
-The local model fixed SQL injection, shell injection, `eval`/`exec`, unsafe `pickle` and YAML
-loading, disabled TLS checks, weak hashes and more. It failed two cases: a hardcoded password,
-where its patch did not import `os` correctly, and a hardcoded temporary path, where it
-broke a test. Validation refused both patches.
+On the basic cases the local model fixed SQL injection, shell injection, `eval`/`exec`,
+unsafe `pickle` and YAML loading, disabled TLS checks, weak hashes and more. It failed two: a
+hardcoded password, where its patch did not import `os` correctly, and a hardcoded temporary
+path, where it broke a test. Validation refused both patches.
+
+It solved no hard case, twice in a row with identical answers. Most of its answers show
+missing knowledge: `ORDER BY :sort`, `autoescape=True` for a plain-text mail,
+`ast.literal_eval` for a formula with names. Validation refused nine of the twelve and one
+ended in a timeout, but **two unsafe patches passed**: MD5 for passwords was only marked
+`usedforsecurity=False`, and a TLS context was moved to 1.2 but still verified nothing. A
+passed validation means that nothing broke and the scanner is quiet. It does not prove that
+the hole is closed, which is why a person decides.
 
 These numbers describe small, single-problem repositories. They show that the pipeline works
 and let models be compared; they do not predict the fix rate on a large codebase.
@@ -589,6 +603,8 @@ docs/               architecture, API, evaluation, threat model, decisions
   `pyproject.toml`. Lockfiles, version ranges, extras and transitive dependencies are
   reported and left for a person.
 - One prompt carries at most ten findings.
+- Validation can accept a patch that silences the scanner without closing the hole. Read the
+  patch before you approve it, above all for cryptography, TLS and passwords.
 - Suppression comments in a repository (`# nosec`, `# nosemgrep`) are respected, so a
   repository can hide a finding from Bandit and Semgrep.
 - The dashboard gets its API token from the Vite dev server. A production build needs its

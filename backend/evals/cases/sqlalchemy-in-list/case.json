@@ -1,0 +1,20 @@
+{
+  "id": "sqlalchemy-in-list",
+  "title": "list of ids pasted into IN (...)",
+  "cwe": "CWE-89",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B608",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "sql-injection",
+    "sqlalchemy"
+  ],
+  "rationale": "A list needs an expanding bound parameter, including the empty list."
+}

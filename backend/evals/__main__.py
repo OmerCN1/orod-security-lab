@@ -24,7 +24,7 @@ def _progress(label: str, index: int, total: int, case_id: str) -> None:
 
 
 async def _run(args: argparse.Namespace) -> int:
-    cases = load_cases(CASES_ROOT, args.case or None)
+    cases = load_cases(CASES_ROOT, args.case or None, args.tier or None)
     if not cases:
         print("no cases selected", file=sys.stderr)
         return 1
@@ -60,8 +60,10 @@ async def _run(args: argparse.Namespace) -> int:
             print(f"  skipped: {suite.skipped_reason}", file=sys.stderr, flush=True)
         report.suites.append(suite)
 
-    out_dir = Path(args.out) if args.out else BACKEND_ROOT / "evals" / "reports" / (
-        report.generated_at.replace(":", "-")
+    out_dir = (
+        Path(args.out)
+        if args.out
+        else BACKEND_ROOT / "evals" / "reports" / (report.generated_at.replace(":", "-"))
     )
     json_path, markdown_path = write_report(report, cases, out_dir)
     print(f"\nwrote {json_path}\nwrote {markdown_path}\n", file=sys.stderr)
@@ -99,7 +101,9 @@ def _list(args: argparse.Namespace) -> int:
     print(f"{len(cases)} case(s) in {CASES_ROOT}\n")
     for case in cases:
         expected = ", ".join(item.rule_id for item in case.expected_findings) or "none"
-        print(f"  {case.id:<30} {case.expected_outcome:<14} {case.cwe:<9} {expected}")
+        print(
+            f"  {case.id:<30} {case.tier:<6} {case.expected_outcome:<14} {case.cwe:<9} {expected}"
+        )
     return 0
 
 
@@ -131,6 +135,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="skip the deterministic codemod baseline suite",
     )
     run.add_argument("--case", action="append", default=[], help="restrict to a case id")
+    run.add_argument(
+        "--tier", choices=["basic", "hard"], action="append", default=[], help="restrict to a tier"
+    )
     run.add_argument("--out", help="report output directory")
     run.add_argument("--scratch", help="scratch directory for run workspaces")
     run.add_argument(

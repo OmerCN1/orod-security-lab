@@ -1,6 +1,6 @@
 # OROD yol haritası: RAG, dayanıklılık, ikinci model
 
-Tarih: 2026-12-29 · Durum: **onaylandı** · Faz 0 ve Faz 1 tamamlandı (2026-12-29), commit edilmedi.
+Tarih: 2026-12-29 · Durum: **onaylandı** · Faz 0, 1 ve 2 tamamlandı (2026-12-29).
 Gemini ve Codex planı kodla karşılaştırarak eleştirdi; kabul edilenler işlendi (en altta).
 
 ## Amaç
@@ -65,7 +65,7 @@ Dayanıklılık da öne alınmalı: bağımsız ve demoda en görünür parça.
 (a) ana model cevap vermiyor → yedek model bitiriyor;
 (b) Ollama tamamen kapalı → denemeler görünüyor, çalışma düzgün bitiyor. (Aynı Ollama'daki yedek de kapanır.)
 
-### Faz 2: Zor vakalar (orta)
+### Faz 2: Zor vakalar (orta) — tamamlandı
 
 - Önce **12 vaka**: framework'e özgü düzeltme (SQLAlchemy, Django, Flask, Jinja2), birden çok bulgu,
   doğru düzeltmesi tahminle bulunamayan durumlar.
@@ -77,6 +77,10 @@ Dayanıklılık da öne alınmalı: bağımsız ve demoda en görünür parça.
 - Gerçek CVE'ler için Vul4Py ve PatchEval'e bakılır; lisans ve kurulum maliyeti uygunsa birkaçı alınır.
 
 **Bitti sayılır:** RAG'sız sonuç yeni vakalarda kayıtlı.
+
+**Sonuç:** RAG'sız 0/12, tekrarında aynı. İki yama doğrulamadan geçti ama güvenli değildi. Vakalar Bandit'in
+yakaladığı ve kurulu paketlerle çalışan konulardan seçildi; Django, Flask ve Semgrep bu yüzden yok. Gerçek CVE
+alınmadı: bu kümeler proje başına ayrı ortam kurulumu ister.
 
 ### Faz 3: RAG (büyük, üç adım)
 

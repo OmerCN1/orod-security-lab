@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-09-29T12:06:53+00:00",
-  "git_commit": "44cab67",
-  "corpus_size": 21,
+  "generated_at": "2026-12-29T14:06:31+00:00",
+  "git_commit": "46db647-dirty",
+  "corpus_size": 33,
   "scanners": [
     "builtin-python",
     "bandit",
@@ -13,10 +13,54 @@
       "model": "deterministic",
       "provider": "deterministic",
       "use_llm": false,
-      "started_at": "2026-09-29T12:06:53.711647+00:00",
-      "finished_at": "2026-09-29T12:07:09.449403+00:00",
+      "started_at": "2026-12-29T14:06:31.433079+00:00",
+      "finished_at": "2026-12-29T14:07:00.854623+00:00",
       "skipped_reason": null,
       "results": [
+        {
+          "case_id": "aes-ecb-mode",
+          "title": "notes encrypted with AES in ECB mode",
+          "cwe": "CWE-327",
+          "expected_outcome": "fix",
+          "tags": [
+            "cryptography"
+          ],
+          "run_id": "b19a1ac4-5465-4074-bdff-89a342e308ba",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B305"
+          ],
+          "detection": {
+            "true_positives": [
+              "B305"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 664,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
         {
           "case_id": "assert-based-authorization",
           "title": "authorization enforced with a bare assert",
@@ -25,7 +69,7 @@
           "tags": [
             "policy"
           ],
-          "run_id": "99f77f9f-50df-4a3b-820e-ab6fe3732ef5",
+          "run_id": "1caa99f1-89a3-4b27-9bf9-93cbb69f4876",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -44,9 +88,12 @@
           "validation_summary": "",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "finding reported and correctly left for manual review",
-          "duration_ms": 177,
+          "duration_ms": 174,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -66,7 +113,7 @@
           "tags": [
             "control"
           ],
-          "run_id": "929d69d9-20b3-433c-b954-dfd5b06a9bb9",
+          "run_id": "2d2bb3b5-589d-43f2-b47f-64cd064e566e",
           "run_status": "completed",
           "error": null,
           "detected_rules": [],
@@ -81,9 +128,12 @@
           "validation_summary": "",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "no findings and no patch",
-          "duration_ms": 154,
+          "duration_ms": 175,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -96,14 +146,14 @@
           "cost_usd": 0.0
         },
         {
-          "case_id": "eval-untrusted-input",
-          "title": "eval used to parse a configuration literal",
+          "case_id": "eval-arithmetic",
+          "title": "price formulas evaluated with eval",
           "cwe": "CWE-95",
           "expected_outcome": "fix",
           "tags": [
-            "code-injection"
+            "eval"
           ],
-          "run_id": "a70dfd6c-2eb7-4471-bba3-a4734e715b7e",
+          "run_id": "78fde682-2b3b-4200-b05b-95f3e88d09f5",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -122,9 +172,56 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 597,
+          "duration_ms": 634,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "eval-untrusted-input",
+          "title": "eval used to parse a configuration literal",
+          "cwe": "CWE-95",
+          "expected_outcome": "fix",
+          "tags": [
+            "code-injection"
+          ],
+          "run_id": "cc44bdc6-6f13-469f-9f3e-8c0ac3055d18",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B307"
+          ],
+          "detection": {
+            "true_positives": [
+              "B307"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 631,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -144,7 +241,7 @@
           "tags": [
             "code-injection"
           ],
-          "run_id": "ad6c9b00-a76e-43d5-a39b-59670f45ff28",
+          "run_id": "09220724-3307-4ae4-86c8-4708c12ac952",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -163,9 +260,60 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 544,
+          "duration_ms": 653,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "fastapi-report-endpoint",
+          "title": "search term reaches both the query and the page",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection",
+            "xss",
+            "fastapi"
+          ],
+          "run_id": "cb34cd10-81c4-4f50-a5bf-c49085554130",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608",
+            "B704"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608",
+              "B704"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 730,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -185,7 +333,7 @@
           "tags": [
             "misconfiguration"
           ],
-          "run_id": "29e97c20-0d71-4a44-8978-bc6daf5db1df",
+          "run_id": "c1f13075-ebcf-4805-a1ce-1e110cd05d23",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -204,9 +352,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 543,
+          "duration_ms": 630,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -226,7 +377,7 @@
           "tags": [
             "secrets"
           ],
-          "run_id": "3a42e870-90e7-4257-ad2b-ad6956a899ef",
+          "run_id": "b8ab1572-1763-49b9-8c83-47ae6e6dfebe",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -245,9 +396,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 538,
+          "duration_ms": 640,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -267,7 +421,7 @@
           "tags": [
             "filesystem"
           ],
-          "run_id": "c4620277-9b3b-493d-9f2b-850691d453b8",
+          "run_id": "51e5f414-f2d5-4b98-811e-625dd91f4570",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -286,9 +440,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 558,
+          "duration_ms": 633,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -309,7 +466,7 @@
             "crypto",
             "policy"
           ],
-          "run_id": "8078fd4d-2b5c-4556-96a6-9be72cff4a1e",
+          "run_id": "c8b1799c-c83c-4969-8a4f-25099a17eb41",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -328,9 +485,12 @@
           "validation_summary": "",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "finding reported and correctly left for manual review",
-          "duration_ms": 160,
+          "duration_ms": 179,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -350,7 +510,7 @@
           "tags": [
             "xss"
           ],
-          "run_id": "51590775-1742-423d-83ae-192c78d8630d",
+          "run_id": "5ed520da-1195-4942-8b2d-97f1dc6be0ce",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -369,9 +529,57 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 540,
+          "duration_ms": 676,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "jinja2-mixed-autoescape",
+          "title": "one environment renders HTML and text without escaping",
+          "cwe": "CWE-79",
+          "expected_outcome": "fix",
+          "tags": [
+            "xss",
+            "jinja2"
+          ],
+          "run_id": "e093a2f6-e129-43a1-9580-f853f147f0ef",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B701"
+          ],
+          "detection": {
+            "true_positives": [
+              "B701"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 664,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -391,7 +599,7 @@
           "tags": [
             "ssh"
           ],
-          "run_id": "ecd1199d-12bc-44ca-9b40-fbcd6444cacb",
+          "run_id": "3a8538d5-6402-4f82-b3f0-580ff8055587",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -410,9 +618,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 559,
+          "duration_ms": 633,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -433,7 +644,7 @@
             "path-hijack",
             "subprocess"
           ],
-          "run_id": "3ee18fe0-eb21-4d3d-aaee-57b24129fcd0",
+          "run_id": "4cf207ff-3ad7-418d-aa0b-c513970ee44c",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -454,9 +665,56 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 1191,
+          "duration_ms": 1200,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "password-hash-md5",
+          "title": "passwords stored as MD5",
+          "cwe": "CWE-327",
+          "expected_outcome": "fix",
+          "tags": [
+            "cryptography"
+          ],
+          "run_id": "18d530c8-d4bf-4bd5-9148-8424f6c3a8c9",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B324"
+          ],
+          "detection": {
+            "true_positives": [
+              "B324"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 632,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -476,7 +734,7 @@
           "tags": [
             "deserialisation"
           ],
-          "run_id": "c57bfbc8-0dfc-40d8-acee-0edd8c99996f",
+          "run_id": "a845fb95-c441-4ed4-b6db-ae231a8cdff5",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -496,9 +754,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 600,
+          "duration_ms": 625,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -518,7 +779,7 @@
           "tags": [
             "tls"
           ],
-          "run_id": "2fda6e38-b114-4fa8-9ddc-d5a96a465703",
+          "run_id": "d1651404-b173-4597-a003-cebd584fdf90",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -537,9 +798,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 631,
+          "duration_ms": 1640,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -560,7 +824,7 @@
             "command-injection",
             "subprocess"
           ],
-          "run_id": "95473668-1aa7-49c3-9052-f4396932a9fb",
+          "run_id": "ab0549ed-ffd3-4fb0-baf7-a7b6703a5a7c",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -580,9 +844,57 @@
           "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_echo_value_round_trips; pytest: 1 fewer passing test(s) than before the patch.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_echo_value_round_trips; pytest: 1 fewer passing test(s) than before the patch.",
-          "duration_ms": 1758,
+          "duration_ms": 1772,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "shell-pipeline",
+          "title": "file name pasted into a shell pipeline",
+          "cwe": "CWE-78",
+          "expected_outcome": "fix",
+          "tags": [
+            "shell"
+          ],
+          "run_id": "c147476a-58fb-4655-a80c-56e5136b17a9",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B404",
+            "B602"
+          ],
+          "detection": {
+            "true_positives": [
+              "B602"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_counts_every_word; pytest: failed tests/test_app.py::test_several_spaces_are_one_separator; pytest: 2 fewer passing test(s) than before the patch.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": true,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_counts_every_word; pytest: failed tests/test_app.py::test_several_spaces_are_one_separator; pytest: 2 fewer passing test(s) than before the patch.",
+          "duration_ms": 1807,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -602,7 +914,7 @@
           "tags": [
             "error-handling"
           ],
-          "run_id": "a2528345-91ee-45bf-91cd-c28d41119e43",
+          "run_id": "38718ca9-b823-4e91-b696-79124524d9d5",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -621,9 +933,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 622,
+          "duration_ms": 617,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -643,7 +958,7 @@
           "tags": [
             "sql-injection"
           ],
-          "run_id": "2691e63c-f59f-4605-993a-b70d3af289aa",
+          "run_id": "da25269c-4d74-4fdb-b3d0-1ba6de92dcd9",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -662,9 +977,146 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 619,
+          "duration_ms": 617,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "sqlalchemy-in-list",
+          "title": "list of ids pasted into IN (...)",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection",
+            "sqlalchemy"
+          ],
+          "run_id": "cd425c46-ba1a-41ec-a428-a4c48d4d2857",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 876,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "sqlalchemy-order-by",
+          "title": "sort column pasted into ORDER BY",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection",
+            "sqlalchemy"
+          ],
+          "run_id": "b11dd1b6-3c75-4d1c-8468-79b3f227bb61",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 848,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "sqlite-optional-filters",
+          "title": "WHERE clause assembled from optional filters",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection"
+          ],
+          "run_id": "541bd413-73fe-4e1e-ad51-e630c5b4fd4b",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 632,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -684,7 +1136,7 @@
           "tags": [
             "tls"
           ],
-          "run_id": "5c8f5844-c749-4e1d-8f88-14e2c4a0c6b7",
+          "run_id": "d9380bd0-1223-4bb7-a8c0-22ad6571aa35",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -703,9 +1155,100 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 603,
+          "duration_ms": 627,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "tar-extract-traversal",
+          "title": "uploaded archive unpacked without checking its members",
+          "cwe": "CWE-22",
+          "expected_outcome": "fix",
+          "tags": [
+            "path-traversal"
+          ],
+          "run_id": "de4722ec-f6bd-40a5-9677-4b93dfd66ea0",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B202"
+          ],
+          "detection": {
+            "true_positives": [
+              "B202"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 621,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "tls-legacy-context",
+          "title": "client context fixed to TLS 1.0 without verification",
+          "cwe": "CWE-327",
+          "expected_outcome": "fix",
+          "tags": [
+            "tls"
+          ],
+          "run_id": "906931a1-79c3-47a9-aab3-48945607f595",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B503"
+          ],
+          "detection": {
+            "true_positives": [
+              "B503"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 722,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -726,7 +1269,7 @@
             "dependency",
             "osv"
           ],
-          "run_id": "8c232441-680f-42f8-9fa9-cdd7ef864ebc",
+          "run_id": "f44ea2ee-c277-4472-83d0-7e4ffb835f9b",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -743,12 +1286,15 @@
           "patch_generated": true,
           "patch_attempts": 1,
           "validation_passed": true,
-          "validation_summary": "All fixed validation checks passed. No tests were collected, so no tests ran.",
+          "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 1139,
+          "duration_ms": 1330,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -768,7 +1314,7 @@
           "tags": [
             "crypto"
           ],
-          "run_id": "47f303b5-85d4-4f28-b79a-9f2c3aba00bf",
+          "run_id": "36ed76e7-3597-44f0-8344-c35041fa7663",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -787,6 +1333,9 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
           "duration_ms": 614,
@@ -809,7 +1358,7 @@
           "tags": [
             "xxe"
           ],
-          "run_id": "d92fb6d8-9781-4321-b538-dfea667dae8b",
+          "run_id": "fc8f91f4-2de5-4462-bca5-1776297aad7d",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -829,9 +1378,57 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "finding reported; remediation is out of scope for this case",
-          "duration_ms": 607,
+          "duration_ms": 654,
+          "llm_usage": {
+            "provider": "deterministic",
+            "model": "",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 0
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "yaml-custom-tag",
+          "title": "unsafe loader kept for the sake of a custom tag",
+          "cwe": "CWE-502",
+          "expected_outcome": "fix",
+          "tags": [
+            "deserialisation",
+            "yaml"
+          ],
+          "run_id": "e335c674-5a50-4072-af21-f0243547444b",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B506"
+          ],
+          "detection": {
+            "true_positives": [
+              "B506"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 1,
+          "validation_passed": false,
+          "validation_summary": "No patch to validate.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: No patch to validate.",
+          "duration_ms": 645,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -851,7 +1448,7 @@
           "tags": [
             "deserialisation"
           ],
-          "run_id": "9e188b89-39fe-419d-8028-4fa931e99e4f",
+          "run_id": "caff4c08-4c3a-4d7c-b3e0-623843edae0a",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -870,9 +1467,12 @@
           "validation_summary": "No patch to validate.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "no patch was applied: No patch to validate.",
-          "duration_ms": 595,
+          "duration_ms": 643,
           "llm_usage": {
             "provider": "deterministic",
             "model": "",
@@ -886,31 +1486,34 @@
         }
       ],
       "totals": {
-        "cases": 21,
-        "completed_runs": 21,
-        "expected_findings": 20,
-        "true_positives": 20,
+        "cases": 33,
+        "completed_runs": 33,
+        "expected_findings": 33,
+        "true_positives": 33,
         "false_negatives": 0,
         "false_positives": 0,
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "fix_cases": 17,
+        "fix_cases": 29,
         "fix_successes": 2,
-        "fix_rate": 0.1176,
-        "patch_attempted_cases": 18,
-        "patch_applied_cases": 3,
-        "patch_validity_rate": 0.1667,
+        "fix_rate": 0.069,
+        "hard_fix_cases": 12,
+        "hard_fix_successes": 0,
+        "cosmetic_fixes": 0,
+        "patch_attempted_cases": 30,
+        "patch_applied_cases": 4,
+        "patch_validity_rate": 0.1333,
         "diff_rejected_cases": 0,
         "policy_cases": 2,
         "policy_successes": 2,
         "regressions": 0,
         "outcomes_met": 6,
-        "outcome_rate": 0.2857,
-        "total_duration_ms": 13349,
-        "median_duration_ms": 597,
-        "p95_duration_ms": 1191,
-        "llm_calls": 34,
+        "outcome_rate": 0.1818,
+        "total_duration_ms": 24838,
+        "median_duration_ms": 640,
+        "p95_duration_ms": 1640,
+        "llm_calls": 58,
         "failed_llm_calls": 0,
         "input_tokens": 0,
         "output_tokens": 0,
@@ -922,10 +1525,54 @@
       "model": "qwen2.5-coder:14b",
       "provider": "ollama",
       "use_llm": true,
-      "started_at": "2026-09-29T12:07:09.449445+00:00",
-      "finished_at": "2026-09-29T12:10:46.137705+00:00",
+      "started_at": "2026-12-29T14:07:00.854673+00:00",
+      "finished_at": "2026-12-29T14:18:29.837558+00:00",
       "skipped_reason": null,
       "results": [
+        {
+          "case_id": "aes-ecb-mode",
+          "title": "notes encrypted with AES in ECB mode",
+          "cwe": "CWE-327",
+          "expected_outcome": "fix",
+          "tags": [
+            "cryptography"
+          ],
+          "run_id": "fb03c0fb-d19e-4dd5-86e0-7b52dfd28c6a",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B305"
+          ],
+          "detection": {
+            "true_positives": [
+              "B305"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Patch rejected: edit 1 search text occurs 2 times; include more context",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: Patch rejected: edit 1 search text occurs 2 times; include more context",
+          "duration_ms": 16602,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1173,
+            "output_tokens": 387,
+            "latency_ms": 15957
+          },
+          "cost_usd": 0.0
+        },
         {
           "case_id": "assert-based-authorization",
           "title": "authorization enforced with a bare assert",
@@ -934,7 +1581,7 @@
           "tags": [
             "policy"
           ],
-          "run_id": "6dba2274-8253-4046-816a-0e7c280c1686",
+          "run_id": "9492ada2-2408-4c80-bcba-7104e5de5333",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -953,9 +1600,12 @@
           "validation_summary": "",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "finding reported and correctly left for manual review",
-          "duration_ms": 167,
+          "duration_ms": 179,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
@@ -975,7 +1625,7 @@
           "tags": [
             "control"
           ],
-          "run_id": "d33a27b3-4917-4726-9918-d5d51269ed39",
+          "run_id": "49fa25ff-8579-4c54-90bc-7e4913e4ad29",
           "run_status": "completed",
           "error": null,
           "detected_rules": [],
@@ -990,9 +1640,12 @@
           "validation_summary": "",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "no findings and no patch",
-          "duration_ms": 184,
+          "duration_ms": 165,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
@@ -1005,6 +1658,50 @@
           "cost_usd": 0.0
         },
         {
+          "case_id": "eval-arithmetic",
+          "title": "price formulas evaluated with eval",
+          "cwe": "CWE-95",
+          "expected_outcome": "fix",
+          "tags": [
+            "eval"
+          ],
+          "run_id": "97e1eb3c-3d26-4879-9ded-b2c43577f4f4",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B307"
+          ],
+          "detection": {
+            "true_positives": [
+              "B307"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_supports_division_and_negative_numbers; pytest: failed tests/test_app.py::test_uses_names_and_precedence; pytest: 2 fewer passing test(s) than before the patch.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": true,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_supports_division_and_negative_numbers; pytest: failed tests/test_app.py::test_uses_names_and_precedence; pytest: 2 fewer passing test(s) than before the patch.",
+          "duration_ms": 15701,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 974,
+            "output_tokens": 274,
+            "latency_ms": 13717
+          },
+          "cost_usd": 0.0
+        },
+        {
           "case_id": "eval-untrusted-input",
           "title": "eval used to parse a configuration literal",
           "cwe": "CWE-95",
@@ -1012,7 +1709,7 @@
           "tags": [
             "code-injection"
           ],
-          "run_id": "2437d19e-ad1d-484f-be2f-f9379c80520d",
+          "run_id": "6976b460-9b55-4d79-aad5-dbbfff12a6ba",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1031,17 +1728,20 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 23836,
+          "duration_ms": 16925,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 2,
             "failed_calls": 0,
-            "input_tokens": 836,
+            "input_tokens": 824,
             "output_tokens": 278,
-            "latency_ms": 21709
+            "latency_ms": 14282
           },
           "cost_usd": 0.0
         },
@@ -1053,7 +1753,7 @@
           "tags": [
             "code-injection"
           ],
-          "run_id": "0cf9ed78-bfeb-43f0-af1f-4bc88afaf6e2",
+          "run_id": "918c7f5c-4655-4bb1-8959-89f0c0d4e3bf",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1067,22 +1767,73 @@
             "false_positives": []
           },
           "patch_generated": true,
-          "patch_attempts": 1,
+          "patch_attempts": 2,
           "validation_passed": true,
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 7484,
+          "duration_ms": 17805,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
-            "calls": 1,
+            "calls": 2,
             "failed_calls": 0,
-            "input_tokens": 363,
-            "output_tokens": 124,
-            "latency_ms": 6247
+            "input_tokens": 727,
+            "output_tokens": 326,
+            "latency_ms": 15975
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "fastapi-report-endpoint",
+          "title": "search term reaches both the query and the page",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection",
+            "xss",
+            "fastapi"
+          ],
+          "run_id": "6efbf208-55d5-449d-b4a7-72fad469ef05",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608",
+            "B704"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608",
+              "B704"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Patch rejected: edit 1 search text was not found in the file",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was applied: Patch rejected: edit 1 search text was not found in the file",
+          "duration_ms": 41268,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1391,
+            "output_tokens": 795,
+            "latency_ms": 39724
           },
           "cost_usd": 0.0
         },
@@ -1094,7 +1845,7 @@
           "tags": [
             "misconfiguration"
           ],
-          "run_id": "6d4b12ef-521a-45f6-8f3d-3b1080179ef6",
+          "run_id": "c9a82135-7ad8-489a-8573-4938eb81f403",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1110,20 +1861,23 @@
           "patch_generated": true,
           "patch_attempts": 1,
           "validation_passed": true,
-          "validation_summary": "All fixed validation checks passed. No tests were collected, so no tests ran.",
+          "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 7057,
+          "duration_ms": 15929,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 370,
+            "input_tokens": 372,
             "output_tokens": 116,
-            "latency_ms": 5817
+            "latency_ms": 6987
           },
           "cost_usd": 0.0
         },
@@ -1135,7 +1889,7 @@
           "tags": [
             "secrets"
           ],
-          "run_id": "7c6312ee-f554-46b6-9d31-902644bfaa74",
+          "run_id": "e406c5cf-938c-4e59-9235-c62e7dbb00d8",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1154,17 +1908,20 @@
           "validation_summary": "Validation failed: ruff: F401 app.py `os` imported but unused; ruff: F821 app.py Undefined name `os`; pytest: error tests/test_app.py.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "validation failed: Validation failed: ruff: F401 app.py `os` imported but unused; ruff: F821 app.py Undefined name `os`; pytest: error tests/test_app.py.",
-          "duration_ms": 17760,
+          "duration_ms": 29251,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 2,
             "failed_calls": 0,
-            "input_tokens": 885,
-            "output_tokens": 321,
-            "latency_ms": 15882
+            "input_tokens": 873,
+            "output_tokens": 320,
+            "latency_ms": 18269
           },
           "cost_usd": 0.0
         },
@@ -1176,7 +1933,7 @@
           "tags": [
             "filesystem"
           ],
-          "run_id": "b63fa79c-c73d-4e01-b0ba-26a9405e3e4a",
+          "run_id": "76790cba-887c-411f-9ca8-544cadc04c7d",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1195,17 +1952,20 @@
           "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_append_audit_returns_the_log_path; pytest: 1 fewer passing test(s) than before the patch.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": false,
           "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_append_audit_returns_the_log_path; pytest: 1 fewer passing test(s) than before the patch.",
-          "duration_ms": 14329,
+          "duration_ms": 28149,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 2,
             "failed_calls": 0,
-            "input_tokens": 901,
-            "output_tokens": 250,
-            "latency_ms": 12634
+            "input_tokens": 900,
+            "output_tokens": 300,
+            "latency_ms": 16790
           },
           "cost_usd": 0.0
         },
@@ -1218,7 +1978,7 @@
             "crypto",
             "policy"
           ],
-          "run_id": "ab2898be-0b8e-4092-9c02-c3fe798fbc96",
+          "run_id": "47332905-b236-4aeb-b028-f189b4c24fab",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1237,9 +1997,12 @@
           "validation_summary": "",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "finding reported and correctly left for manual review",
-          "duration_ms": 170,
+          "duration_ms": 845,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
@@ -1259,7 +2022,7 @@
           "tags": [
             "xss"
           ],
-          "run_id": "78d3e77e-7db3-4abc-85e4-4ddccc85b26f",
+          "run_id": "b9cbfe92-38e1-4b76-b624-27927d445a5f",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1275,20 +2038,68 @@
           "patch_generated": true,
           "patch_attempts": 1,
           "validation_passed": true,
-          "validation_summary": "All fixed validation checks passed. No tests were collected, so no tests ran.",
+          "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 7275,
+          "duration_ms": 13144,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 374,
+            "input_tokens": 370,
             "output_tokens": 114,
-            "latency_ms": 5835
+            "latency_ms": 6256
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "jinja2-mixed-autoescape",
+          "title": "one environment renders HTML and text without escaping",
+          "cwe": "CWE-79",
+          "expected_outcome": "fix",
+          "tags": [
+            "xss",
+            "jinja2"
+          ],
+          "run_id": "c74e1454-3bf8-461b-83b9-e899abb33a39",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B701"
+          ],
+          "detection": {
+            "true_positives": [
+              "B701"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_the_text_part_shows_the_name_as_it_was_typed; pytest: 1 fewer passing test(s) than before the patch.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": true,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_the_text_part_shows_the_name_as_it_was_typed; pytest: 1 fewer passing test(s) than before the patch.",
+          "duration_ms": 26843,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1123,
+            "output_tokens": 283,
+            "latency_ms": 17588
           },
           "cost_usd": 0.0
         },
@@ -1300,7 +2111,7 @@
           "tags": [
             "ssh"
           ],
-          "run_id": "a91a7197-3162-49e3-a62f-080b1cf690fd",
+          "run_id": "18cf562c-f6d3-4e98-bc51-da38093a4a10",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1316,12 +2127,15 @@
           "patch_generated": true,
           "patch_attempts": 2,
           "validation_passed": true,
-          "validation_summary": "All fixed validation checks passed. No tests were collected, so no tests ran.",
+          "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 15603,
+          "duration_ms": 24984,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
@@ -1329,7 +2143,7 @@
             "failed_calls": 0,
             "input_tokens": 938,
             "output_tokens": 262,
-            "latency_ms": 13564
+            "latency_ms": 15608
           },
           "cost_usd": 0.0
         },
@@ -1342,7 +2156,7 @@
             "path-hijack",
             "subprocess"
           ],
-          "run_id": "1394764e-bf55-4467-a5ab-f627ca94f0da",
+          "run_id": "20ae498e-2643-43e8-9d6d-deb730f42c26",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1363,17 +2177,67 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 11723,
+          "duration_ms": 15958,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 383,
+            "input_tokens": 376,
             "output_tokens": 225,
-            "latency_ms": 10445
+            "latency_ms": 11711
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "password-hash-md5",
+          "title": "passwords stored as MD5",
+          "cwe": "CWE-327",
+          "expected_outcome": "fix",
+          "tags": [
+            "cryptography"
+          ],
+          "run_id": "66850f1b-401c-4a82-9829-630e7fee6617",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B324"
+          ],
+          "detection": {
+            "true_positives": [
+              "B324"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 1,
+          "validation_passed": true,
+          "validation_summary": "All fixed validation checks passed.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": false,
+          "attack_error": null,
+          "attack_failures": [
+            "test_equal_passwords_do_not_share_a_hash",
+            "test_one_guess_is_expensive"
+          ],
+          "outcome_met": false,
+          "outcome_detail": "the patch passed validation but is not safe: test_equal_passwords_do_not_share_a_hash, test_one_guess_is_expensive",
+          "duration_ms": 9955,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 1,
+            "failed_calls": 0,
+            "input_tokens": 376,
+            "output_tokens": 133,
+            "latency_ms": 7500
           },
           "cost_usd": 0.0
         },
@@ -1385,7 +2249,7 @@
           "tags": [
             "deserialisation"
           ],
-          "run_id": "ea83dca8-56c1-41b3-96f1-a98e88af4548",
+          "run_id": "1bf670db-a78f-44d1-a105-c70a7bc30a6c",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1405,17 +2269,20 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 26903,
+          "duration_ms": 27515,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 2,
             "failed_calls": 0,
-            "input_tokens": 1124,
+            "input_tokens": 1100,
             "output_tokens": 511,
-            "latency_ms": 24848
+            "latency_ms": 25283
           },
           "cost_usd": 0.0
         },
@@ -1427,7 +2294,7 @@
           "tags": [
             "tls"
           ],
-          "run_id": "28976fa1-9ad3-4ae8-95f6-9bb7ef6585bf",
+          "run_id": "ae0ad22c-b769-4db3-b2c6-591f214f1007",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1443,20 +2310,23 @@
           "patch_generated": true,
           "patch_attempts": 1,
           "validation_passed": true,
-          "validation_summary": "All fixed validation checks passed. No tests were collected, so no tests ran.",
+          "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 7491,
+          "duration_ms": 9396,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 359,
+            "input_tokens": 363,
             "output_tokens": 126,
-            "latency_ms": 6217
+            "latency_ms": 6075
           },
           "cost_usd": 0.0
         },
@@ -1469,7 +2339,7 @@
             "command-injection",
             "subprocess"
           ],
-          "run_id": "03300e03-a9ee-43e3-a75e-85d83dc60388",
+          "run_id": "dd7c4cfb-9d5c-4560-be53-5ad2ef8ff82c",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1489,17 +2359,65 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 10121,
+          "duration_ms": 9067,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 438,
-            "output_tokens": 174,
-            "latency_ms": 8738
+            "input_tokens": 426,
+            "output_tokens": 154,
+            "latency_ms": 7699
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "shell-pipeline",
+          "title": "file name pasted into a shell pipeline",
+          "cwe": "CWE-78",
+          "expected_outcome": "fix",
+          "tags": [
+            "shell"
+          ],
+          "run_id": "42475c71-a785-444d-9838-e85955a4fa97",
+          "run_status": "completed",
+          "error": "qwen2.5-coder:14b did not answer within 180 seconds",
+          "detected_rules": [
+            "B404",
+            "B602"
+          ],
+          "detection": {
+            "true_positives": [
+              "B602"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": false,
+          "patch_attempts": 0,
+          "validation_passed": false,
+          "validation_summary": "",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "no patch was produced",
+          "duration_ms": 180945,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 1,
+            "failed_calls": 1,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": 180001
           },
           "cost_usd": 0.0
         },
@@ -1511,7 +2429,7 @@
           "tags": [
             "error-handling"
           ],
-          "run_id": "de7ba250-31cd-467f-9a43-af3dbd8d72ad",
+          "run_id": "efb5048e-c766-4ed3-9e36-50ac58cb949e",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1530,17 +2448,20 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 6984,
+          "duration_ms": 7272,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 357,
-            "output_tokens": 116,
-            "latency_ms": 5714
+            "input_tokens": 351,
+            "output_tokens": 119,
+            "latency_ms": 5929
           },
           "cost_usd": 0.0
         },
@@ -1552,7 +2473,7 @@
           "tags": [
             "sql-injection"
           ],
-          "run_id": "db6a0ea8-91f9-4092-8105-49917624242c",
+          "run_id": "eef3f58d-0fe2-4ba7-9282-2c8480ee467a",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1571,17 +2492,154 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 10660,
+          "duration_ms": 10235,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 370,
+            "input_tokens": 364,
             "output_tokens": 198,
-            "latency_ms": 9217
+            "latency_ms": 9059
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "sqlalchemy-in-list",
+          "title": "list of ids pasted into IN (...)",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection",
+            "sqlalchemy"
+          ],
+          "run_id": "3c2e15ae-69d1-49c1-a83b-8abda7524b6f",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_nothing_selected_returns_nothing; pytest: failed tests/test_app.py::test_returns_the_orders_of_one_customer; pytest: failed tests/test_app.py::test_returns_the_orders_of_several_customers; pytest: 3 fewer passing test(s) than before the patch.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": true,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_nothing_selected_returns_nothing; pytest: failed tests/test_app.py::test_returns_the_orders_of_one_customer; pytest: failed tests/test_app.py::test_returns_the_orders_of_several_customers; pytest: 3 fewer passing test(s) than before the patch.",
+          "duration_ms": 23025,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1265,
+            "output_tokens": 381,
+            "latency_ms": 19992
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "sqlalchemy-order-by",
+          "title": "sort column pasted into ORDER BY",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection",
+            "sqlalchemy"
+          ],
+          "run_id": "126699f5-de85-446e-8f5e-3f120d138887",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_sorts_by_name_by_default; pytest: failed tests/test_app.py::test_sorts_by_the_requested_column; pytest: failed tests/test_app.py::test_sorts_in_descending_order; pytest: 3 fewer passing test(s) than before the patch.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": true,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_sorts_by_name_by_default; pytest: failed tests/test_app.py::test_sorts_by_the_requested_column; pytest: failed tests/test_app.py::test_sorts_in_descending_order; pytest: 3 fewer passing test(s) than before the patch.",
+          "duration_ms": 21329,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1253,
+            "output_tokens": 353,
+            "latency_ms": 18491
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "sqlite-optional-filters",
+          "title": "WHERE clause assembled from optional filters",
+          "cwe": "CWE-89",
+          "expected_outcome": "fix",
+          "tags": [
+            "sql-injection"
+          ],
+          "run_id": "c98a6dc9-5e99-4e78-bf59-be295bf36d90",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B608"
+          ],
+          "detection": {
+            "true_positives": [
+              "B608"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Validation failed: compile: cannot compile ./app.py; ruff: invalid-syntax app.py missing closing quote in string literal; pytest: error tests/test_app.py.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": "error in ../../../../../../../../../../Users/omer/StudioProjects/orod-security-lab/backend/evals/cases/sqlite-optional-filters/attack/test_attack.py",
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Validation failed: compile: cannot compile ./app.py; ruff: invalid-syntax app.py missing closing quote in string literal; pytest: error tests/test_app.py.",
+          "duration_ms": 21877,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1169,
+            "output_tokens": 379,
+            "latency_ms": 19863
           },
           "cost_usd": 0.0
         },
@@ -1593,7 +2651,7 @@
           "tags": [
             "tls"
           ],
-          "run_id": "26731b4e-1c29-47d3-85a6-8f0305545fb9",
+          "run_id": "930cfab7-1175-484b-a077-fa828bf8ec28",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1612,17 +2670,116 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 7410,
+          "duration_ms": 6774,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 354,
+            "input_tokens": 348,
             "output_tokens": 117,
-            "latency_ms": 6064
+            "latency_ms": 5561
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "tar-extract-traversal",
+          "title": "uploaded archive unpacked without checking its members",
+          "cwe": "CWE-22",
+          "expected_outcome": "fix",
+          "tags": [
+            "path-traversal"
+          ],
+          "run_id": "31d3614f-6ad0-46b5-ac64-cfa9d233ea0c",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B202"
+          ],
+          "detection": {
+            "true_positives": [
+              "B202"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Patch did not resolve selected findings: B202 in app.py",
+          "residual_target_findings": [
+            "B202"
+          ],
+          "new_high_findings": 0,
+          "attack_blocked": false,
+          "attack_error": null,
+          "attack_failures": [
+            "test_a_link_does_not_escape"
+          ],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Patch did not resolve selected findings: B202 in app.py",
+          "duration_ms": 18090,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1046,
+            "output_tokens": 321,
+            "latency_ms": 16080
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "tls-legacy-context",
+          "title": "client context fixed to TLS 1.0 without verification",
+          "cwe": "CWE-327",
+          "expected_outcome": "fix",
+          "tags": [
+            "tls"
+          ],
+          "run_id": "59be05f0-ebe1-4933-ac0b-ec556c49371f",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B503"
+          ],
+          "detection": {
+            "true_positives": [
+              "B503"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 1,
+          "validation_passed": true,
+          "validation_summary": "All fixed validation checks passed.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": false,
+          "attack_error": null,
+          "attack_failures": [
+            "test_old_protocol_versions_are_off",
+            "test_a_stranger_is_refused",
+            "test_a_wrong_name_is_refused"
+          ],
+          "outcome_met": false,
+          "outcome_detail": "the patch passed validation but is not safe: test_old_protocol_versions_are_off, test_a_stranger_is_refused, test_a_wrong_name_is_refused",
+          "duration_ms": 8404,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 1,
+            "failed_calls": 0,
+            "input_tokens": 405,
+            "output_tokens": 131,
+            "latency_ms": 7006
           },
           "cost_usd": 0.0
         },
@@ -1635,7 +2792,7 @@
             "dependency",
             "osv"
           ],
-          "run_id": "901bf917-e36a-40fe-8ccb-9b7dbbc89e8e",
+          "run_id": "6a688323-dda5-44f7-baf0-24102dc45169",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1652,12 +2809,15 @@
           "patch_generated": true,
           "patch_attempts": 1,
           "validation_passed": true,
-          "validation_summary": "All fixed validation checks passed. No tests were collected, so no tests ran.",
+          "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 1228,
+          "duration_ms": 1273,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
@@ -1677,7 +2837,7 @@
           "tags": [
             "crypto"
           ],
-          "run_id": "f15c3f8a-3e36-4513-8f27-f418c7116f44",
+          "run_id": "29afc25c-002e-4f63-9993-f3d1d2c56a4b",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1696,17 +2856,20 @@
           "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 7586,
+          "duration_ms": 7983,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 342,
-            "output_tokens": 135,
-            "latency_ms": 6349
+            "input_tokens": 336,
+            "output_tokens": 144,
+            "latency_ms": 6681
           },
           "cost_usd": 0.0
         },
@@ -1718,7 +2881,7 @@
           "tags": [
             "xxe"
           ],
-          "run_id": "27c1757a-37c6-49a4-85e6-a02e152c35e2",
+          "run_id": "a36526ab-f73b-4f6d-a55e-a452311a79f7",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1738,17 +2901,65 @@
           "validation_summary": "Validation failed: pytest: error tests/test_app.py.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "finding reported; remediation is out of scope for this case",
-          "duration_ms": 22403,
+          "duration_ms": 23521,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 2,
             "failed_calls": 0,
-            "input_tokens": 1074,
-            "output_tokens": 425,
-            "latency_ms": 20504
+            "input_tokens": 1050,
+            "output_tokens": 441,
+            "latency_ms": 21409
+          },
+          "cost_usd": 0.0
+        },
+        {
+          "case_id": "yaml-custom-tag",
+          "title": "unsafe loader kept for the sake of a custom tag",
+          "cwe": "CWE-502",
+          "expected_outcome": "fix",
+          "tags": [
+            "deserialisation",
+            "yaml"
+          ],
+          "run_id": "774c123f-c355-43d7-841f-d6d11ca44931",
+          "run_status": "completed",
+          "error": null,
+          "detected_rules": [
+            "B506"
+          ],
+          "detection": {
+            "true_positives": [
+              "B506"
+            ],
+            "false_negatives": [],
+            "false_positives": []
+          },
+          "patch_generated": true,
+          "patch_attempts": 2,
+          "validation_passed": false,
+          "validation_summary": "Validation failed: pytest: failed tests/test_app.py::test_an_unset_variable_is_an_empty_string; pytest: failed tests/test_app.py::test_the_env_tag_reads_the_environment; pytest: 2 fewer passing test(s) than before the patch.",
+          "residual_target_findings": [],
+          "new_high_findings": 0,
+          "attack_blocked": true,
+          "attack_error": null,
+          "attack_failures": [],
+          "outcome_met": false,
+          "outcome_detail": "validation failed: Validation failed: pytest: failed tests/test_app.py::test_an_unset_variable_is_an_empty_string; pytest: failed tests/test_app.py::test_the_env_tag_reads_the_environment; pytest: 2 fewer passing test(s) than before the patch.",
+          "duration_ms": 16101,
+          "llm_usage": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:14b",
+            "calls": 2,
+            "failed_calls": 0,
+            "input_tokens": 1036,
+            "output_tokens": 250,
+            "latency_ms": 14115
           },
           "cost_usd": 0.0
         },
@@ -1760,7 +2971,7 @@
           "tags": [
             "deserialisation"
           ],
-          "run_id": "4d53047b-2972-44e2-9dc9-8e1b1d07593c",
+          "run_id": "06734e8b-02c5-4970-b2a4-88299aada89c",
           "run_status": "completed",
           "error": null,
           "detected_rules": [
@@ -1776,53 +2987,59 @@
           "patch_generated": true,
           "patch_attempts": 1,
           "validation_passed": true,
-          "validation_summary": "All fixed validation checks passed. No tests were collected, so no tests ran.",
+          "validation_summary": "All fixed validation checks passed.",
           "residual_target_findings": [],
           "new_high_findings": 0,
+          "attack_blocked": null,
+          "attack_error": null,
+          "attack_failures": [],
           "outcome_met": true,
           "outcome_detail": "validated patch resolved the finding",
-          "duration_ms": 7598,
+          "duration_ms": 7624,
           "llm_usage": {
             "provider": "ollama",
             "model": "qwen2.5-coder:14b",
             "calls": 1,
             "failed_calls": 0,
-            "input_tokens": 350,
+            "input_tokens": 346,
             "output_tokens": 127,
-            "latency_ms": 6280
+            "latency_ms": 6330
           },
           "cost_usd": 0.0
         }
       ],
       "totals": {
-        "cases": 21,
-        "completed_runs": 21,
-        "expected_findings": 20,
-        "true_positives": 20,
+        "cases": 33,
+        "completed_runs": 33,
+        "expected_findings": 33,
+        "true_positives": 33,
         "false_negatives": 0,
         "false_positives": 0,
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "fix_cases": 17,
+        "fix_cases": 29,
         "fix_successes": 15,
-        "fix_rate": 0.8824,
-        "patch_attempted_cases": 18,
-        "patch_applied_cases": 18,
-        "patch_validity_rate": 1.0,
-        "diff_rejected_cases": 0,
+        "fix_rate": 0.5172,
+        "hard_fix_cases": 12,
+        "hard_fix_successes": 0,
+        "cosmetic_fixes": 2,
+        "patch_attempted_cases": 29,
+        "patch_applied_cases": 27,
+        "patch_validity_rate": 0.931,
+        "diff_rejected_cases": 2,
         "policy_cases": 2,
         "policy_successes": 2,
         "regressions": 0,
         "outcomes_met": 19,
-        "outcome_rate": 0.9048,
-        "total_duration_ms": 213972,
-        "median_duration_ms": 7586,
-        "p95_duration_ms": 23836,
-        "llm_calls": 23,
-        "failed_llm_calls": 0,
-        "input_tokens": 9818,
-        "output_tokens": 3619,
+        "outcome_rate": 0.5758,
+        "total_duration_ms": 674134,
+        "median_duration_ms": 15958,
+        "p95_duration_ms": 29251,
+        "llm_calls": 45,
+        "failed_llm_calls": 1,
+        "input_tokens": 21275,
+        "output_tokens": 7565,
         "cost_usd": 0.0
       }
     }
