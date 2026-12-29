@@ -24,6 +24,7 @@ from orod.domain.errors import (
     ModelConfigurationError,
     ModelTimeoutError,
     ModelUnavailableError,
+    PatchRejectedError,
 )
 from orod.domain.models import EditProposal, Finding, PatchProposal, RepositorySnapshot
 
@@ -82,6 +83,7 @@ class OllamaLLMProvider(UsageRecorder):
         model: str,
         num_ctx: int = 16_384,
         timeout_seconds: float = 180,
+        max_output_tokens: int = 2_048,
     ) -> None:
         super().__init__(model)
         self._base_url = base_url.rstrip("/")
@@ -91,9 +93,11 @@ class OllamaLLMProvider(UsageRecorder):
             model=model,
             temperature=0,
             num_ctx=num_ctx,
+            num_predict=max_output_tokens,
             validate_model_on_init=False,
         )
         self._timeout_seconds = timeout_seconds
+        self._max_output_tokens = max_output_tokens
 
     async def health(self) -> tuple[bool, str]:
         try:
@@ -136,6 +140,12 @@ class OllamaLLMProvider(UsageRecorder):
             metadata = getattr(raw, "usage_metadata", None) or {}
             counters["input_tokens"] = int(metadata.get("input_tokens") or 0)
             counters["output_tokens"] = int(metadata.get("output_tokens") or 0)
+            if (getattr(raw, "response_metadata", None) or {}).get("done_reason") == "length":
+                # A small model can repeat itself until something stops it. Naming the reason
+                # gives the repair attempt a chance the same prompt would not have.
+                raise PatchRejectedError(
+                    f"the model's answer was cut off at the {self._max_output_tokens}-token limit"
+                )
             # ``include_raw`` returns a schema violation as an empty ``parsed`` value rather
             # than raising it. Validated inside the block, so it counts as a failed call.
             edits = parse_edits(envelope.get("parsed") if isinstance(envelope, dict) else envelope)

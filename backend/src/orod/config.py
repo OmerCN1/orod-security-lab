@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # Ollama picks its own window when none is sent - 4k tokens on many machines - and
     # silently drops whatever does not fit, so the size is always stated.
     ollama_num_ctx: int = Field(default=16_384, ge=2_048)
+    # A small model can repeat itself without end. The limit ends such an answer long before
+    # the timeout, and leaves room for about ten ordinary edits.
+    ollama_max_output_tokens: int = Field(default=2_048, ge=256)
     anthropic_api_key: str = ""
     llm_max_output_tokens: int = 16_000
     llm_timeout_seconds: int = 180

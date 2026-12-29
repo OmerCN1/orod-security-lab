@@ -27,6 +27,7 @@ def build_primary_provider(settings: Settings) -> LLMProvider:
         settings.chat_model,
         num_ctx=settings.ollama_num_ctx,
         timeout_seconds=settings.llm_timeout_seconds,
+        max_output_tokens=settings.ollama_max_output_tokens,
     )
 
 

@@ -61,6 +61,28 @@ def test_the_configured_context_window_reaches_ollama() -> None:
     assert provider._model.num_ctx == 12_288  # noqa: SLF001
 
 
+def test_the_configured_answer_length_reaches_ollama() -> None:
+    provider = build_primary_provider(Settings(chat_model="demo", ollama_max_output_tokens=1_024))
+
+    assert isinstance(provider, OllamaLLMProvider)
+    assert provider._model.num_predict == 1_024  # noqa: SLF001
+
+
+async def test_an_ollama_answer_that_hit_the_length_limit_says_so() -> None:
+    """A model repeating itself must hear why its answer was useless before the repair."""
+    raw = SimpleNamespace(
+        usage_metadata={"input_tokens": 9, "output_tokens": 2_048},
+        response_metadata={"done_reason": "length"},
+    )
+    provider = ollama({"parsed": None, "raw": raw})
+
+    with pytest.raises(PatchRejectedError, match="cut off at the 2048-token limit"):
+        await provider.propose_patch(SNAPSHOT, [FINDING], SOURCES)
+
+    usage = provider.usage()
+    assert (usage.failed_calls, usage.output_tokens) == (1, 2_048)
+
+
 async def test_the_configured_timeout_stops_a_hung_ollama_call() -> None:
     provider = build_primary_provider(Settings(chat_model="demo", llm_timeout_seconds=1))
     assert isinstance(provider, OllamaLLMProvider)
