@@ -10,7 +10,7 @@ from langgraph.types import interrupt
 from orod.agents.base import AgentServices
 from orod.application.finding_regressions import introduced_high_risk
 from orod.application.model_recovery import ModelSwitch, RetryPolicy, ask_with_recovery
-from orod.domain.dependencies import plan_upgrades
+from orod.domain.dependencies import import_name, plan_upgrades
 from orod.domain.diffs import split_by_file
 from orod.domain.errors import (
     ModelError,
@@ -21,6 +21,7 @@ from orod.domain.errors import (
 )
 from orod.domain.events import EventLevel, EventType, RunEvent
 from orod.domain.findings import deduplicate_findings
+from orod.domain.guides import imported_libraries
 from orod.domain.languages import PYTHON, profile_languages
 from orod.domain.models import (
     DependencyUpgrade,
@@ -62,6 +63,8 @@ MAX_PREVIOUS_DIFF_CHARS = 4_000
 GUIDES_PER_FINDING = 2
 # As many findings as one patch prompt lists.
 MAX_GUIDED_FINDINGS = 10
+# Enough to learn which libraries a repository uses without parsing a huge one twice.
+MAX_IMPORT_FILES = 500
 
 
 def describe_previous_attempt(
@@ -272,6 +275,20 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             "previous_error": previous_error,
         }
 
+    async def importable_names(snapshot: RepositorySnapshot) -> set[str]:
+        """Import names the repository can use: what it declares and what any file imports."""
+        names = {import_name(item.name) for item in snapshot.dependencies}
+        python_files = [item.path for item in snapshot.files if item.language == "python"]
+        for path in python_files[:MAX_IMPORT_FILES]:
+            try:
+                files = await services.repository.read_files(
+                    snapshot, [path], max_chars=services.settings.max_file_bytes
+                )
+            except OrodError:
+                continue  # refused by the file policy, so nothing here may read it
+            names |= imported_libraries(files.get(path, ""))
+        return names
+
     async def attach_guides(
         state: TeamState, snapshot: RepositorySnapshot, findings: list[Finding]
     ) -> None:
@@ -294,6 +311,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             else None
         )
         sources: dict[str, str] = {}
+        available = await importable_names(snapshot)
         for finding in targets:
             path = str(finding.file_path)
             try:
@@ -308,7 +326,9 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 problems.append(scanner_failure_detail(exc))
                 continue
             try:
-                found = await services.guides.find(finding, source, GUIDES_PER_FINDING, chooser)
+                found = await services.guides.find(
+                    finding, source, GUIDES_PER_FINDING, chooser, available
+                )
             except Exception as exc:
                 problems.append(scanner_failure_detail(exc))
                 continue

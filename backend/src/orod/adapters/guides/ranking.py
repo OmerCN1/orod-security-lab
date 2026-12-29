@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from orod.domain.guides import FixGuide, cwe_number, imported_libraries
 from orod.domain.models import Finding
@@ -36,6 +36,11 @@ def by_library(guides: Iterable[FixGuide], source: str) -> list[FixGuide]:
         return 0 if imported & set(guide.libraries) else 2
 
     return sorted(guides, key=distance)
+
+
+def usable_guides(guides: Iterable[FixGuide], available: Collection[str]) -> list[FixGuide]:
+    """Guides that need no library the repository lacks: the model may not add one."""
+    return [guide for guide in guides if set(available).issuperset(guide.libraries)]
 
 
 def flagged_code(source: str, line: int | None) -> str:
