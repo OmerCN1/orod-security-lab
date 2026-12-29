@@ -38,6 +38,10 @@ code scanners and OSV, so a patch cannot trade one high finding for another (ADR
 rescan uses only the scanners that completed the initial scan, so both sides of the
 comparison have the same coverage (ADR 0009).
 
+A model that does not answer does not fail the run. The call is repeated, then handed to the
+configured fallback model; when none answers, the run skips validation and waits for a
+`retry` decision with its findings intact (ADR 0013).
+
 Each run uses its UUID as the LangGraph `thread_id`. Application events have a
 monotonic per-run sequence and are persisted separately from graph checkpoints,
 allowing SSE clients to reconnect with `Last-Event-ID`.

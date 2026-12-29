@@ -135,6 +135,9 @@ class FakeProvider:
 
 
 class FakeRegistry:
+    def candidates(self, model: str | None) -> list[str]:
+        return [model or "fake"]
+
     def for_model(self, model: str | None) -> FakeProvider:
         return FakeProvider()
 

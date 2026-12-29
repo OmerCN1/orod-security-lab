@@ -438,3 +438,144 @@ describe('describeCommand', () => {
     expect(describeCommand(['/usr/bin/git', 'apply', '--check'])).toBe('git apply --check')
   })
 })
+
+describe('a model that does not answer', () => {
+  const started = () => event({ agent: 'developer', event_type: 'agent_started' })
+  const retry = () =>
+    event({
+      agent: 'developer',
+      level: 'warning',
+      payload: { recovery: 'retry', model: 'qwen', reason: 'qwen: Ollama is not reachable', call: 2, max_calls: 3 },
+    })
+  const fallback = () =>
+    event({
+      agent: 'developer',
+      level: 'warning',
+      payload: { recovery: 'fallback', model: 'qwen', next_model: 'spare', reason: 'qwen: Ollama is not reachable' },
+    })
+  const unavailable = () =>
+    event({
+      agent: 'developer',
+      event_type: 'agent_completed',
+      level: 'warning',
+      payload: { recovery: 'unavailable', reason: 'qwen: Ollama is not reachable' },
+    })
+  const patched = (author: string) => [
+    event({ agent: 'developer', event_type: 'patch', payload: { attempt: 1, author, changed_files: ['app.py'] } }),
+    event({ agent: 'developer', event_type: 'agent_completed' }),
+  ]
+  const patch = (author: string) => ({
+    unified_diff: '',
+    changed_files: ['app.py'],
+    finding_ids: [],
+    explanation: '',
+    validation_commands: [],
+    edits: [],
+    author,
+  })
+  const developerOf = (run: RunRecord, events: RunEvent[], live: boolean) => {
+    const found = buildRoster(run, events, live).find((item) => item.definition.id === 'developer')
+    if (!found) throw new Error('no developer')
+    return found
+  }
+
+  it('says which call is next while the run is retrying', () => {
+    const developer = developerOf(record(), [started(), retry()], true)
+    expect(developer.state).toBe('working')
+    expect(developer.stateLabel).toBe('retrying')
+    expect(developer.headline).toContain('qwen did not answer')
+    expect(developer.headline).toContain('call 2 of 3')
+  })
+
+  it('names the fallback model as soon as the run switches to it', () => {
+    const developer = developerOf(record(), [started(), retry(), fallback()], true)
+    expect(developer.stateLabel).toBe('fallback model')
+    expect(developer.headline).toContain('Asking spare')
+  })
+
+  it('credits the patch to the model that wrote it', () => {
+    const developer = developerOf(
+      record({ status: 'completed', patch: patch('spare') }),
+      [started(), fallback(), ...patched('spare')],
+      false,
+    )
+    expect(developer.state).toBe('attention')
+    expect(developer.headline).toContain('fallback model spare wrote it')
+    expect(developer.steps.map((step) => step.label)).toEqual(['Switched to spare', 'attempt 1 · spare'])
+  })
+
+  it('does not call an outage a refused patch', () => {
+    const developer = developerOf(
+      record({ status: 'awaiting_review', model_error: 'qwen: Ollama is not reachable' }),
+      [started(), retry(), unavailable()],
+      false,
+    )
+    expect(developer.state).toBe('failed')
+    expect(developer.stateLabel).toBe('no model')
+    expect(developer.headline).toBe('No model could write a patch.')
+    expect(developer.verdict?.detail).toContain('Ollama is not reachable')
+  })
+
+  it('forgets the outage once a later try succeeded', () => {
+    const developer = developerOf(
+      record({ status: 'completed', patch: patch('qwen') }),
+      [started(), unavailable(), started(), ...patched('qwen')],
+      false,
+    )
+    expect(developer.state).not.toBe('failed')
+    expect(developer.headline).toBe('Patched 1 file first time.')
+  })
+
+  it('offers the reviewer a retry instead of a locked approval', () => {
+    const review = {
+      changed_files: [],
+      explanation: '',
+      validation_passed: false,
+      validation_summary: 'qwen: Ollama is not reachable',
+      can_approve: false,
+      can_retry: true,
+      revision_count: 0,
+      requested_at: new Date(0).toISOString(),
+    }
+    const reviewer = buildRoster(
+      record({ status: 'awaiting_review', review }),
+      [event({ agent: 'reviewer', event_type: 'agent_started' })],
+      false,
+    ).at(-1)
+    expect(reviewer?.steps.map((step) => step.label)).toEqual(['Try again', 'Close the run'])
+  })
+
+  it('keeps the earlier verdict when the repair found no model', () => {
+    const events = [
+      event({ agent: 'validator', event_type: 'agent_started' }),
+      event({
+        agent: 'validator',
+        event_type: 'validation',
+        level: 'warning',
+        message: 'Validation failed: F821 app.py',
+        payload: { passed: false },
+      }),
+      event({ agent: 'validator', event_type: 'agent_completed', level: 'warning' }),
+    ]
+    const validator = buildRoster(record({ status: 'awaiting_review' }), events, false).find(
+      (item) => item.definition.id === 'validator',
+    )
+    expect(validator?.state).toBe('failed')
+    expect(validator?.stateLabel).toBe('blocked')
+    expect(validator?.headline).toBe('Validation failed: F821 app.py')
+  })
+
+  it('does not say you rejected a patch when you closed a run without one', () => {
+    const metrics = { review_decision: 'reject' } as RunRecord['metrics']
+    const reviewer = buildRoster(
+      record({ status: 'completed', metrics }),
+      [
+        event({ agent: 'reviewer', event_type: 'agent_started', payload: { can_retry: true } }),
+        event({ agent: 'reviewer', event_type: 'agent_completed', payload: { decision: 'reject' } }),
+      ],
+      false,
+    ).at(-1)
+    expect(reviewer?.stateLabel).toBe('closed')
+    expect(reviewer?.headline).toBe('You closed the run without a patch.')
+  })
+})

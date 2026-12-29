@@ -1,9 +1,11 @@
 import re
+from pathlib import Path
 
 import pytest
 
 from evals.manifest import CASES_ROOT, load_cases
 from evals.osv_replay import OSVRecording, load_recordings, pin_key, replay_transport
+from evals.runner import build_settings
 from orod.adapters.scanners.osv import OSVVulnerabilityAdapter
 from orod.domain.models import PackageDependency
 
@@ -89,3 +91,11 @@ async def test_an_unrecorded_osv_query_is_an_incomplete_lookup() -> None:
 def test_unknown_case_ids_are_rejected() -> None:
     with pytest.raises(ValueError, match="unknown case id"):
         load_cases(only=["does-not-exist"])
+
+
+def test_a_suite_never_falls_back_to_another_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OROD_FALLBACK_MODEL", "spare:1b")
+
+    assert build_settings(tmp_path, "main:1b", True, 60).fallback_model == ""

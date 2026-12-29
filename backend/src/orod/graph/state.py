@@ -22,6 +22,12 @@ class TeamState(TypedDict, total=False):
     validation: dict[str, Any] | None
     pull_request: dict[str, Any] | None
     errors: list[str]
+    # Set while the last attempt ended because no model answered.
+    model_error: str | None
+    # What the interrupted attempt was meant to repair, kept for the next try.
+    previous_error: str | None
+    # The model that answered last, so a repair does not start with one that is down.
+    active_model: str | None
     attempt: int
     review_decision: str | None
     reviewer_feedback: str | None

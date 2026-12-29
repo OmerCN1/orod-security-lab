@@ -29,6 +29,11 @@ def after_security(state: TeamState) -> Literal["developer", "complete"]:
     return "developer" if state.get("selected_finding_ids") else "complete"
 
 
+def after_developer(state: TeamState) -> Literal["validate", "review"]:
+    """With no model there is no patch to check, so the outcome goes straight to review."""
+    return "review" if state.get("model_error") else "validate"
+
+
 def after_validation(state: TeamState) -> Literal["developer", "review"]:
     """Route to the automatic repair loop, or hand the outcome to the review node.
 
@@ -61,7 +66,7 @@ def after_review(state: TeamState) -> Literal["developer", "publish", "complete"
     request for an unvalidated patch.
     """
     decision = state.get("review_decision")
-    if decision == ReviewDecision.REGENERATE.value:
+    if decision in {ReviewDecision.REGENERATE.value, ReviewDecision.RETRY.value}:
         return "developer"
     validation = state.get("validation") or {}
     if decision == ReviewDecision.APPROVE.value and validation.get("passed"):

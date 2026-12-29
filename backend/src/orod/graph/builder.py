@@ -9,9 +9,11 @@ from langgraph.types import interrupt
 
 from orod.agents.base import AgentServices
 from orod.application.finding_regressions import introduced_high_risk
+from orod.application.model_recovery import ModelSwitch, RetryPolicy, ask_with_recovery
 from orod.domain.dependencies import plan_upgrades
 from orod.domain.diffs import split_by_file
 from orod.domain.errors import (
+    ModelError,
     OrodError,
     PatchRejectedError,
     ScanFailedError,
@@ -38,6 +40,7 @@ from orod.domain.models import (
     utc_now,
 )
 from orod.graph.routing import (
+    after_developer,
     after_review,
     after_security,
     after_validation,
@@ -81,9 +84,7 @@ def describe_previous_attempt(
     diff = str(previous_patch.get("unified_diff") or "")
     if editable is not None:
         allowed = set(editable)
-        diff = "".join(
-            section for path, section in split_by_file(diff).items() if path in allowed
-        )
+        diff = "".join(section for path, section in split_by_file(diff).items() if path in allowed)
     diff = diff[:MAX_PREVIOUS_DIFF_CHARS] or "(none of the files below)"
     reason = (
         "It passed validation, but the reviewer asked for a different patch."
@@ -189,7 +190,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
         )
 
     async def reject_patch(
-        state: TeamState, attempt: int, exc: PatchRejectedError
+        state: TeamState, attempt: int, exc: PatchRejectedError, *, author: str | None
     ) -> dict[str, object]:
         """Close an attempt that produced nothing usable; routing decides on a repair."""
         reason = str(exc)[:500]
@@ -199,7 +200,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             EventType.PATCH,
             f"Generated patch was rejected on attempt {attempt}",
             level=EventLevel.WARNING,
-            payload={"reason": reason, "attempt": attempt},
+            payload={"reason": reason, "attempt": attempt, "author": author},
         )
         await emit(
             state,
@@ -213,6 +214,57 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             "patch": None,
             "attempt": attempt,
             "errors": [*state.get("errors", []), reason],
+        }
+
+    async def report_switch(state: TeamState, switch: ModelSwitch) -> None:
+        retrying = switch.kind == "retry"
+        await emit(
+            state,
+            "developer",
+            EventType.RUN,
+            (
+                f"{switch.reason}. Asking again in {switch.delay_seconds:g}s "
+                f"(call {switch.call} of {switch.max_calls})"
+                if retrying
+                else f"{switch.reason}. Switching to the fallback model {switch.next_model}"
+            ),
+            level=EventLevel.WARNING,
+            payload={
+                "recovery": switch.kind,
+                "reason": switch.reason,
+                "model": switch.model,
+                **(
+                    {"call": switch.call, "max_calls": switch.max_calls}
+                    if retrying
+                    else {"next_model": switch.next_model}
+                ),
+            },
+        )
+
+    async def stop_without_model(
+        state: TeamState, attempt: int, exc: ModelError, previous_error: str | None
+    ) -> dict[str, object]:
+        """End an attempt nobody could answer. The findings stand and the scan is kept."""
+        reason = str(exc)[:500]
+        await mutate_run(state, patch=None, validation=None, model_error=reason)
+        await emit(
+            state,
+            "developer",
+            EventType.AGENT_COMPLETED,
+            f"No model could write a patch: {reason}",
+            level=EventLevel.WARNING,
+            payload={"recovery": "unavailable", "reason": reason},
+        )
+        return {
+            "phase": RunPhase.DEVELOPER.value,
+            "patch": None,
+            "validation": None,
+            # Not an attempt at a patch, so it does not use up the repair budget.
+            "attempt": attempt - 1,
+            "model_error": reason,
+            # The attempt this one was meant to repair is cleared above, but a later try
+            # still has to know what was wrong with it.
+            "previous_error": previous_error,
         }
 
     async def architect(state: TeamState) -> dict[str, object]:
@@ -230,13 +282,10 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
         if languages.python_files == 0:
             # Every scanner, check and codemod is Python-specific: going on would report
             # a clean repository that was never analysed.
-            message = (
-                "No Python source files found; OROD analyses Python repositories only. "
-                + (
-                    f"This repository contains {languages.describe()}."
-                    if languages.source_files
-                    else "No source files in a supported language were found."
-                )
+            message = "No Python source files found; OROD analyses Python repositories only. " + (
+                f"This repository contains {languages.describe()}."
+                if languages.source_files
+                else "No source files in a supported language were found."
             )
             await emit(
                 state,
@@ -440,7 +489,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
         }
 
     async def developer(state: TeamState) -> dict[str, object]:
-        await mutate_run(state, phase=RunPhase.DEVELOPER)
+        await mutate_run(state, phase=RunPhase.DEVELOPER, model_error=None)
         attempt = int(state.get("attempt", 0)) + 1
         await emit(
             state,
@@ -465,12 +514,12 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 f"Previous patch reverted; attempt {attempt} starts from the base revision",
                 payload={"attempt": attempt, "reverted": True},
             )
-        baseline_update: dict[str, object] = {}
+        carried: dict[str, object] = {"model_error": None, "previous_error": None}
         if "validation_baseline" not in state:
             # Measured once, on the untouched base revision, so validation can tell a
             # failure the patch introduced from one the repository already had.
             baseline = await services.repository.record_baseline(snapshot)
-            baseline_update["validation_baseline"] = (
+            carried["validation_baseline"] = (
                 baseline.model_dump(mode="json") if baseline is not None else None
             )
             if baseline is not None:
@@ -515,15 +564,40 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 state.get("validation"),
                 bool(state.get("reviewer_feedback")),
                 editable=sources,
-            )
+            ) or state.get("previous_error")
             reviewer_feedback = state.get("reviewer_feedback") or None
-            provider = services.llms.for_model(state.get("model"))
-            try:
-                proposal = await provider.propose_patch(
+            models = services.llms.candidates(state.get("active_model") or state.get("model"))
+            asked = models[0]
+
+            async def ask(model: str) -> PatchProposal | None:
+                nonlocal asked
+                asked = model
+                return await services.llms.for_model(model).propose_patch(
                     snapshot, code_findings, sources, previous_error, reviewer_feedback
                 )
+
+            async def report(switch: ModelSwitch) -> None:
+                await report_switch(state, switch)
+
+            try:
+                proposal, _ = await ask_with_recovery(
+                    models,
+                    ask,
+                    report,
+                    RetryPolicy(
+                        max_calls=services.settings.llm_max_calls,
+                        base_delay_seconds=services.settings.llm_retry_delay_seconds,
+                        window_seconds=services.settings.llm_timeout_seconds,
+                    ),
+                )
+            except ModelError as exc:
+                return {**carried, **await stop_without_model(state, attempt, exc, previous_error)}
             except PatchRejectedError as exc:
-                return {**await reject_patch(state, attempt, exc), **baseline_update}
+                rejected = await reject_patch(state, attempt, exc, author=asked)
+                return {**rejected, **carried, "active_model": asked}
+            carried["active_model"] = asked
+            if proposal is not None and proposal.author is None:
+                proposal.author = asked
         if proposal is None and not upgrades:
             await emit(
                 state,
@@ -536,7 +610,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 "phase": RunPhase.DEVELOPER.value,
                 "patch": None,
                 "attempt": attempt,
-                **baseline_update,
+                **carried,
             }
 
         try:
@@ -552,7 +626,8 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             assert proposal is not None
             applied_diff = await services.repository.apply_patch(snapshot, proposal)
         except PatchRejectedError as exc:
-            return {**await reject_patch(state, attempt, exc), **baseline_update}
+            author = proposal.author if proposal is not None else None
+            return {**await reject_patch(state, attempt, exc, author=author), **carried}
         proposal.unified_diff = applied_diff
         await mutate_run(state, patch=proposal)
         await emit(
@@ -563,6 +638,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             payload={
                 "changed_files": proposal.changed_files,
                 "attempt": attempt,
+                "author": proposal.author,
                 "dependency_upgrades": [item.model_dump(mode="json") for item in upgrades],
             },
         )
@@ -577,7 +653,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             "patch": proposal.model_dump(mode="json"),
             "attempt": attempt,
             "reviewer_feedback": None,
-            **baseline_update,
+            **carried,
         }
 
     async def validate(state: TeamState) -> dict[str, object]:
@@ -701,6 +777,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
         validation_data = state.get("validation") or {}
         passed = bool(validation_data.get("passed"))
         patch_data = state.get("patch")
+        model_error = state.get("model_error")
 
         if not services.settings.require_human_approval:
             decision = ReviewDecision.APPROVE if passed else ReviewDecision.REJECT
@@ -711,8 +788,9 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             changed_files=list(patch.changed_files) if patch else [],
             explanation=patch.explanation if patch else "",
             validation_passed=passed,
-            validation_summary=str(validation_data.get("summary") or ""),
+            validation_summary=model_error or str(validation_data.get("summary") or ""),
             can_approve=bool(patch is not None and passed),
+            can_retry=model_error is not None,
             revision_count=int(state.get("revision_count", 0)),
         )
 
@@ -732,7 +810,11 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 state,
                 "reviewer",
                 EventType.AGENT_STARTED,
-                "Waiting for a human decision on the generated patch",
+                (
+                    "Waiting for a human decision: no model could write a patch"
+                    if request.can_retry
+                    else "Waiting for a human decision on the generated patch"
+                ),
                 payload=request.model_dump(mode="json"),
             )
 
@@ -748,6 +830,8 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
 
         # Second gate on the publishing invariant; the API rejects this too.
         if decision == ReviewDecision.APPROVE and not passed:
+            decision = ReviewDecision.REJECT
+        if decision == ReviewDecision.RETRY and model_error is None:
             decision = ReviewDecision.REJECT
 
         await mutate_run(state, status=RunStatus.RUNNING, phase=RunPhase.REVIEW, review=None)
@@ -766,6 +850,8 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
         if decision == ReviewDecision.REGENERATE:
             updates["reviewer_feedback"] = feedback_text
             updates["revision_count"] = int(state.get("revision_count", 0)) + 1
+        # A person decided to go on, which may be much later: start with the run's own model.
+        updates["active_model"] = None
         return updates
 
     async def publish(state: TeamState) -> dict[str, object]:
@@ -815,6 +901,8 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             message = "Run completed; the reviewer rejected the generated patch"
         elif patch_data is not None and validation is not None and not validation.passed:
             message = "Run completed without a pull request because validation failed"
+        elif state.get("model_error"):
+            message = "Run completed without a patch because no model was available"
         scan_complete = bool(state.get("scan_complete", True))
         if not scan_complete:
             failed = ", ".join(state.get("failed_scanners", [])) or "a scanner"
@@ -848,7 +936,11 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             "system",
             EventType.RUN,
             message,
-            level=EventLevel.INFO if scan_complete else EventLevel.WARNING,
+            level=(
+                EventLevel.INFO
+                if scan_complete and not state.get("model_error")
+                else EventLevel.WARNING
+            ),
         )
         return {"phase": RunPhase.COMPLETE.value}
 
@@ -863,7 +955,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
     graph.add_edge(START, "architect")
     graph.add_edge("architect", "security")
     graph.add_conditional_edges("security", after_security)
-    graph.add_edge("developer", "validate")
+    graph.add_conditional_edges("developer", after_developer)
     graph.add_conditional_edges("validate", after_validation)
     graph.add_conditional_edges("review", after_review)
     graph.add_edge("publish", "complete")

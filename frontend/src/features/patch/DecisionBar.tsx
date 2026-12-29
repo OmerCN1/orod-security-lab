@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Lock } from 'lucide-react'
+import { Check, Lock, RotateCw } from 'lucide-react'
 import type { ReviewDecision, ReviewRequest } from '../../types'
 
 /**
@@ -22,6 +22,37 @@ export function DecisionBar({
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedback, setFeedback] = useState('')
   const canSend = feedback.trim().length > 0
+
+  if (review.can_retry) {
+    return (
+      <section className="decision" aria-label="Your decision">
+        <div className="decision-row">
+          <div className="min-w-0 flex-1 basis-[320px]">
+            <p className="sign text-[20px]">No model could write a patch</p>
+            <p className="decision-summary quiet mt-1 max-w-[80ch] text-[15px] leading-[1.45]">
+              {review.validation_summary}
+            </p>
+            <p className="mt-1 text-[15px] leading-[1.45]">
+              The findings are kept. Trying again asks the model without a new scan.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              className="button button-solid"
+              disabled={busy}
+              onClick={() => onDecide('retry')}
+            >
+              <RotateCw size={15} /> Try again
+            </button>
+            <button type="button" className="button" disabled={busy} onClick={() => onDecide('reject')}>
+              Close the run
+            </button>
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="decision" aria-label="Your decision">

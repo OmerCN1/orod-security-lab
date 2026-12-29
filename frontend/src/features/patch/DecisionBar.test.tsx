@@ -67,4 +67,30 @@ describe('DecisionBar', () => {
       expect(screen.getByRole('button', { name })).toBeDisabled()
     }
   })
+
+  it('offers to ask the model again when there is no patch to judge', async () => {
+    const onDecide = vi.fn()
+    render(
+      <DecisionBar
+        review={review({
+          can_approve: false,
+          can_retry: true,
+          validation_passed: false,
+          validation_summary: 'qwen: Ollama is not reachable',
+        })}
+        busy={false}
+        onDecide={onDecide}
+      />,
+    )
+
+    expect(screen.getByText('No model could write a patch')).toBeInTheDocument()
+    expect(screen.getByText(/Ollama is not reachable/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /send it back/i })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /try again/i }))
+    expect(onDecide).toHaveBeenCalledWith('retry')
+    await userEvent.click(screen.getByRole('button', { name: /close the run/i }))
+    expect(onDecide).toHaveBeenCalledWith('reject')
+  })
 })

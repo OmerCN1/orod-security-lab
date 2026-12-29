@@ -120,6 +120,10 @@ interface Context {
   live: boolean
 }
 
+function lastVerdict(events: RunEvent[]): RunEvent | undefined {
+  return events.filter((event) => event.event_type === 'validation').at(-1)
+}
+
 /**
  * Derives one agent's state.
  *
@@ -140,8 +144,9 @@ function resolveState({ run, events, life, live }: Context, id: AgentId): AgentS
 
   if (life.pending && live) return 'working'
 
-  if (id === 'validator' && life.finished && run.validation) {
-    return run.validation.passed ? 'done' : 'failed'
+  if (id === 'validator' && life.finished) {
+    const passed = run.validation?.passed ?? lastVerdict(events)?.payload.passed
+    if (passed !== undefined) return passed === true ? 'done' : 'failed'
   }
   if (id === 'developer' && life.finished) {
     if (!run.patch) return 'failed'
@@ -282,21 +287,63 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
   }
 }
 
+/** A failed call to a model, as a step. The backend reports each one with a `recovery` kind. */
+function outageStep(event: RunEvent): AgentStep | null {
+  const detail = str(event.payload, 'reason') ?? undefined
+  switch (str(event.payload, 'recovery')) {
+    case 'retry':
+      return { ok: false, label: `${str(event.payload, 'model')} did not answer`, detail, model: true }
+    case 'fallback':
+      return { ok: null, label: `Switched to ${str(event.payload, 'next_model')}`, detail, model: true }
+    case 'unavailable':
+      return { ok: false, label: 'No model answered', detail, model: true }
+    default:
+      return null
+  }
+}
+
+/** What the Developer is doing right after a failed call, while the run is still going. */
+function recoveryProgress(event: RunEvent): Pick<AgentSnapshot, 'stateLabel' | 'headline'> | null {
+  const model = str(event.payload, 'model')
+  switch (str(event.payload, 'recovery')) {
+    case 'retry':
+      return {
+        stateLabel: 'retrying',
+        headline: `${model} did not answer. Asking again, call ${num(event.payload, 'call')} of ${num(event.payload, 'max_calls')}…`,
+      }
+    case 'fallback':
+      return {
+        stateLabel: 'fallback model',
+        headline: `${model} did not answer. Asking ${str(event.payload, 'next_model')} instead…`,
+      }
+    default:
+      return null
+  }
+}
+
 function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
   // Older runs announced a reverted patch as a `patch` event; that is not an attempt.
   const attempts = events.filter(
     (event) => event.event_type === 'patch' && event.payload.reverted !== true,
   )
-  const steps: AgentStep[] = attempts.map((event) => {
+  const steps: AgentStep[] = events.flatMap((event) => {
+    const outage = outageStep(event)
+    if (outage) return [outage]
+    if (!attempts.includes(event)) return []
     const attempt = num(event.payload, 'attempt')
     const reason = str(event.payload, 'reason')
-    const label = `attempt ${attempt ?? '?'}${run.model ? ` · ${run.model}` : ''}`
+    // Older runs did not record who wrote a patch; then it was the run's own model.
+    const author = str(event.payload, 'author') ?? run.model
+    const label = `attempt ${attempt ?? '?'}${author ? ` · ${author}` : ''}`
     return reason === null
-      ? { ok: true, label, detail: event.message, model: true }
-      : { ok: false, label, detail: `rejected — ${reason}`, model: true }
+      ? [{ ok: true, label, detail: event.message, model: true }]
+      : [{ ok: false, label, detail: `rejected — ${reason}`, model: true }]
   })
+  const latest = events.at(-1)
 
   if (!life.finished) {
+    const waiting = latest && recoveryProgress(latest)
+    if (waiting) return { ...waiting, steps }
     const current = attempts.length + 1
     const last = attempts.at(-1)
     const refused = last !== undefined && str(last.payload, 'reason') !== null
@@ -307,6 +354,19 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
           ? `Attempt 1 — asking ${run.model ?? 'the model'} for a patch…`
           : `Attempt ${current} — ${refused ? 'the previous patch could not be used' : 'the previous patch was sent back'}, trying again…`,
       steps,
+    }
+  }
+
+  if (latest && str(latest.payload, 'recovery') === 'unavailable') {
+    return {
+      stateLabel: 'no model',
+      headline: 'No model could write a patch.',
+      steps,
+      verdict: {
+        tone: 'bad',
+        title: 'No model answered.',
+        detail: `${str(latest.payload, 'reason') ?? 'The reason was not recorded'}. The findings are kept and nothing was changed.`,
+      },
     }
   }
 
@@ -321,6 +381,10 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
           : `Patched ${plural(run.patch.changed_files.length, 'file')} first time.`
   } else if (attempts.length > 0) {
     headline = `Tried ${plural(attempts.length, 'time')}. No usable patch came back.`
+  }
+  const author = run.patch?.author
+  if (author && events.some((event) => str(event.payload, 'next_model') === author)) {
+    headline += ` The fallback model ${author} wrote it, because the first choice did not answer.`
   }
 
   return {
@@ -338,7 +402,13 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
   }
 }
 
-function validator({ run, life }: Context): Partial<AgentSnapshot> {
+function validator({ run, events, life }: Context): Partial<AgentSnapshot> {
+  const verdict = lastVerdict(events)
+  if (life.finished && !run.validation && verdict) {
+    // The run dropped this verdict with its patch when a repair found no model. It still
+    // happened, so it is told from the event.
+    return { stateLabel: verdict.payload.passed === true ? 'all clear' : 'blocked', headline: verdict.message }
+  }
   if (!life.finished || !run.validation) {
     return {
       stateLabel: 'checking',
@@ -371,15 +441,32 @@ const DECISION_LABEL: Record<ReviewDecision, string> = {
   approve: 'approved',
   reject: 'rejected',
   regenerate: 'sent back',
+  retry: 'asked again',
 }
 
 const DECISION_HEADLINE: Record<ReviewDecision, string> = {
   approve: 'You approved this patch.',
   reject: 'You rejected this patch.',
   regenerate: 'You sent this patch back for another attempt.',
+  retry: 'You asked for another try after no model answered.',
 }
 
-function reviewer({ run, life, live }: Context): Partial<AgentSnapshot> {
+function reviewer({ run, events, life, live }: Context): Partial<AgentSnapshot> {
+  if (life.pending && run.status === 'awaiting_review' && run.review?.can_retry) {
+    return {
+      stateLabel: 'your turn',
+      headline: 'There is no patch to judge, because no model answered.',
+      steps: [
+        { ok: null, label: 'Try again', detail: 'asks the model again, without a new scan' },
+        { ok: null, label: 'Close the run', detail: 'ends it and keeps the findings' },
+      ],
+      verdict: {
+        tone: 'wait',
+        title: 'Waiting for you.',
+        detail: 'Start the model or wait for it, then try again. This survives a backend restart.',
+      },
+    }
+  }
   if (life.pending && run.status === 'awaiting_review' && run.review) {
     return {
       stateLabel: 'your turn',
@@ -408,6 +495,10 @@ function reviewer({ run, life, live }: Context): Partial<AgentSnapshot> {
     return { stateLabel: live ? 'your turn' : 'no decision', headline: 'The patch waits for a decision.' }
   }
   const decision = run.metrics?.review_decision ?? null
+  const asked = events.filter((event) => event.event_type === 'agent_started').at(-1)
+  if (decision === 'reject' && asked?.payload.can_retry === true) {
+    return { stateLabel: 'closed', headline: 'You closed the run without a patch.' }
+  }
   return {
     stateLabel: decision ? DECISION_LABEL[decision] : 'not reached',
     headline: decision

@@ -3,9 +3,13 @@ from __future__ import annotations
 import ast
 import asyncio
 import difflib
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
+import ollama
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
@@ -16,8 +20,15 @@ from orod.adapters.llm.prompts import (
     to_patch_proposal,
 )
 from orod.adapters.llm.usage import UsageRecorder
-from orod.domain.errors import ModelTimeoutError
+from orod.domain.errors import (
+    ModelConfigurationError,
+    ModelTimeoutError,
+    ModelUnavailableError,
+)
 from orod.domain.models import EditProposal, Finding, PatchProposal, RepositorySnapshot
+
+# Named as the author of a patch no model wrote.
+BUILT_IN_REWRITE = "built-in rewrite"
 
 
 async def list_installed_models(base_url: str) -> list[str]:
@@ -31,6 +42,35 @@ async def list_installed_models(base_url: str) -> list[str]:
         return []
     names = {str(item.get("name")) for item in payload.get("models", []) if item.get("name")}
     return sorted(names)
+
+
+@contextmanager
+def ollama_failures(model: str, timeout_seconds: float) -> Iterator[None]:
+    """Turn client failures into model errors that say whether trying again can help.
+
+    The messages are fixed texts: what the server sent back may quote the prompt.
+    """
+    try:
+        yield
+    except TimeoutError as exc:
+        raise ModelTimeoutError(
+            f"{model} did not answer within {timeout_seconds:g} seconds"
+        ) from exc
+    except (httpx.TransportError, ConnectionError) as exc:
+        raise ModelUnavailableError(f"{model}: Ollama is not reachable") from exc
+    except json.JSONDecodeError as exc:
+        raise ModelUnavailableError(f"{model}: Ollama stopped while answering") from exc
+    except ollama.ResponseError as exc:
+        status = exc.status_code
+        if status == -1:  # reported inside the answer stream, so there is no HTTP status
+            raise ModelUnavailableError(f"{model}: Ollama stopped while answering") from exc
+        if status == 429 or status >= 500:
+            raise ModelUnavailableError(f"{model}: Ollama answered HTTP {status}") from exc
+        if status == 404:
+            raise ModelConfigurationError(f"{model}: the model is not pulled in Ollama") from exc
+        raise ModelConfigurationError(
+            f"{model}: Ollama refused the request with HTTP {status}"
+        ) from exc
 
 
 class OllamaLLMProvider(UsageRecorder):
@@ -87,15 +127,11 @@ class OllamaLLMProvider(UsageRecorder):
         with self.timed() as counters:
             # The answer is streamed, so an HTTP read timeout would only bound the gap
             # between two chunks; this bounds the whole call.
-            try:
+            with ollama_failures(self._model_name, self._timeout_seconds):
                 async with asyncio.timeout(self._timeout_seconds):
                     envelope: Any = await structured.ainvoke(
                         [SystemMessage(content=PATCH_SYSTEM_PROMPT), HumanMessage(content=prompt)]
                     )
-            except TimeoutError as exc:
-                raise ModelTimeoutError(
-                    f"{self._model_name} did not answer within {self._timeout_seconds:g} seconds"
-                ) from exc
             raw = envelope.get("raw") if isinstance(envelope, dict) else None
             metadata = getattr(raw, "usage_metadata", None) or {}
             counters["input_tokens"] = int(metadata.get("input_tokens") or 0)
@@ -149,6 +185,7 @@ class DeterministicDemoPatchProvider(UsageRecorder):
             unified_diff="".join(diff_parts),
             changed_files=changed_files,
             finding_ids=finding_ids,
+            author=BUILT_IN_REWRITE,
             explanation=(
                 "Removed shell execution and replaced the partial executable path in the "
                 "controlled demo."
@@ -216,6 +253,7 @@ class DeterministicBanditPatchProvider(UsageRecorder):
             unified_diff="".join(diff_parts),
             changed_files=changed_files,
             finding_ids=target_ids,
+            author=BUILT_IN_REWRITE,
             explanation=(
                 "Resolved subprocess executables to absolute paths with shutil.which and "
                 "fail-closed handling."

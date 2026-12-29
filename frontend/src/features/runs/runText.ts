@@ -33,6 +33,7 @@ export function runSentence(run: RunRecord, workingAgent: string | null): string
     case 'running':
       return workingAgent ? `${workingAgent} is working.` : 'The run is in progress.'
     case 'awaiting_review':
+      if (run.review?.can_retry) return 'No model answered, so there is no patch yet. The findings are kept.'
       return run.review?.can_approve
         ? 'The patch passed validation and waits for your approval.'
         : 'The patch did not pass validation. Decide what happens next.'
@@ -44,6 +45,7 @@ export function runSentence(run: RunRecord, workingAgent: string | null): string
       if (run.pull_request) return 'The fix is on GitHub as a draft pull request.'
       if (run.scan_complete === false) return 'The scan was incomplete, so this is not a clean result.'
       if (run.findings.length === 0) return 'No security problems found.'
+      if (!run.patch && run.model_error) return 'No model answered, so the run finished without a patch.'
       if (!run.patch) return 'The run finished without a patch.'
       if (run.validation && !run.validation.passed) return 'The run finished, but the patch did not pass validation.'
       if (run.metrics?.review_decision === 'reject') return 'You rejected the patch.'

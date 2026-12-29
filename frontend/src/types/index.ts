@@ -6,7 +6,7 @@ export type RunStatus =
   | 'failed'
   | 'cancelled'
 
-export type ReviewDecision = 'approve' | 'reject' | 'regenerate'
+export type ReviewDecision = 'approve' | 'reject' | 'regenerate' | 'retry'
 
 export const TERMINAL_STATUSES: readonly RunStatus[] = ['completed', 'failed', 'cancelled']
 
@@ -79,6 +79,8 @@ export interface PatchProposal {
   validation_commands: string[][]
   /** The search/replace edits a model returned; empty for deterministic codemods. */
   edits: FileEdit[]
+  /** The model that wrote it, or the built-in rewrite. Missing on older runs. */
+  author?: string | null
 }
 
 export interface ScannerRun {
@@ -112,6 +114,8 @@ export interface ReviewRequest {
   validation_passed: boolean
   validation_summary: string
   can_approve: boolean
+  /** `true` when there is no patch because no model answered. Missing on older runs. */
+  can_retry?: boolean
   revision_count: number
   requested_at: string
 }
@@ -150,6 +154,8 @@ export interface RunRecord {
   created_at: string
   updated_at: string
   error: string | null
+  /** Why no model could write a patch; the run itself did not fail. Missing on older runs. */
+  model_error?: string | null
   repository: RepositorySnapshot | null
   findings: Finding[]
   /** Per-scanner outcome of the initial scan; empty until it has run. */

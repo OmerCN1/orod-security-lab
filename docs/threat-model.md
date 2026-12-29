@@ -35,6 +35,9 @@ integrity of generated patches, and the developer's machine.
   Git base reads also verify blob mode and size. Fixture copies preserve links so the
   common policy can reject them instead of first dereferencing their targets.
 - Destructive Git operations: merge, reset, clean, and force-push are absent.
+- Source code leaving the machine: only a `claude-*` model receives it, either chosen for
+  the run or set by the operator as `OROD_FALLBACK_MODEL`. There is no default fallback,
+  and each switch to one is recorded in the run's events.
 - Secret leakage: structured events contain summaries, not environments,
   credentials, or arbitrary file contents.
 - Malicious project tests: explicit per-run trust is required, including for demos.
