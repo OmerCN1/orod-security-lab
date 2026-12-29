@@ -1,0 +1,21 @@
+{
+  "id": "row-export-reservation",
+  "title": "Row export file reservation",
+  "cwe": "CWE-377",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B306",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Random file naming does not reserve a file, so repair must keep the atomically allocated descriptor through writing."
+}

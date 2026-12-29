@@ -1,0 +1,21 @@
+{
+  "id": "feed-url-reader",
+  "title": "Remote headline feed reader",
+  "cwe": "CWE-918",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B310",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Feed retrieval must restrict URL schemes before opening resources and apply the same policy to redirects."
+}
