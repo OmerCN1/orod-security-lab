@@ -188,6 +188,33 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             }
         )
 
+    async def reject_patch(
+        state: TeamState, attempt: int, exc: PatchRejectedError
+    ) -> dict[str, object]:
+        """Close an attempt that produced nothing usable; routing decides on a repair."""
+        reason = str(exc)[:500]
+        await emit(
+            state,
+            "developer",
+            EventType.PATCH,
+            f"Generated patch was rejected on attempt {attempt}",
+            level=EventLevel.WARNING,
+            payload={"reason": reason, "attempt": attempt},
+        )
+        await emit(
+            state,
+            "developer",
+            EventType.AGENT_COMPLETED,
+            f"Attempt {attempt} produced no usable patch",
+            level=EventLevel.WARNING,
+        )
+        return {
+            "phase": RunPhase.DEVELOPER.value,
+            "patch": None,
+            "attempt": attempt,
+            "errors": [*state.get("errors", []), reason],
+        }
+
     async def architect(state: TeamState) -> dict[str, object]:
         await mutate_run(state, status=RunStatus.RUNNING, phase=RunPhase.ARCHITECT)
         await emit(state, "architect", EventType.AGENT_STARTED, "Repository inspection started")
@@ -491,9 +518,12 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             )
             reviewer_feedback = state.get("reviewer_feedback") or None
             provider = services.llms.for_model(state.get("model"))
-            proposal = await provider.propose_patch(
-                snapshot, code_findings, sources, previous_error, reviewer_feedback
-            )
+            try:
+                proposal = await provider.propose_patch(
+                    snapshot, code_findings, sources, previous_error, reviewer_feedback
+                )
+            except PatchRejectedError as exc:
+                return {**await reject_patch(state, attempt, exc), **baseline_update}
         if proposal is None and not upgrades:
             await emit(
                 state,
@@ -522,22 +552,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             assert proposal is not None
             applied_diff = await services.repository.apply_patch(snapshot, proposal)
         except PatchRejectedError as exc:
-            errors = [*state.get("errors", []), str(exc)[:500]]
-            await emit(
-                state,
-                "developer",
-                EventType.PATCH,
-                f"Generated patch was rejected on attempt {attempt}",
-                level=EventLevel.WARNING,
-                payload={"reason": str(exc)[:500], "attempt": attempt},
-            )
-            return {
-                "phase": RunPhase.DEVELOPER.value,
-                "patch": None,
-                "attempt": attempt,
-                "errors": errors,
-                **baseline_update,
-            }
+            return {**await reject_patch(state, attempt, exc), **baseline_update}
         proposal.unified_diff = applied_diff
         await mutate_run(state, patch=proposal)
         await emit(

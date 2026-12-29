@@ -119,12 +119,13 @@ findings are reported but left for a person, because a safe rewrite depends on i
 
 ### Where RAG fits
 
-OROD uses retrieval, but only as supporting context:
+OROD uses retrieval, but only as background for the reader:
 
 1. OSV returns the advisories that match the repository's exact dependency versions.
 2. Each advisory is embedded with `nomic-embed-text` and stored in a local Chroma index.
 3. For each code finding, the two closest advisories are retrieved by cosine similarity.
-4. They are added to that finding in the Developer's prompt and shown in the dashboard.
+4. They are shown with that finding in the dashboard. The model does not see them: they
+   describe the repository's packages, not the flagged code.
 
 Retrieval runs only when the current scan indexed at least one advisory, and a failed
 embedding or search leaves the context empty instead of failing the run. Similar text is
@@ -473,6 +474,8 @@ the most important ones; [`.env.example`](.env.example) has more.
 | `OROD_CHAT_MODEL` | `qwen2.5-coder:14b` | Model that writes the edits |
 | `OROD_EMBEDDING_MODEL` | `nomic-embed-text` | Model that embeds advisories |
 | `OROD_OLLAMA_BASE_URL` | `http://localhost:11434` | Where Ollama runs |
+| `OROD_OLLAMA_NUM_CTX` | `16384` | Context window requested from Ollama, in tokens |
+| `OROD_LLM_TIMEOUT_SECONDS` | `180` | Time limit for one model call |
 | `OROD_ANTHROPIC_API_KEY` | *(empty)* | Needed for `claude-*` models |
 | `OROD_USE_LLM` | `true` | `false` uses only the built-in rewrites |
 | `OROD_ENABLE_EXTERNAL_SCANNERS` | `true` | `false` turns Semgrep off |

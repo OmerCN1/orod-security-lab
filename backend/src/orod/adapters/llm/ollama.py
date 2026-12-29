@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import difflib
 from typing import Any
 
@@ -11,9 +12,11 @@ from langchain_ollama import ChatOllama
 from orod.adapters.llm.prompts import (
     PATCH_SYSTEM_PROMPT,
     build_patch_prompt,
+    parse_edits,
     to_patch_proposal,
 )
 from orod.adapters.llm.usage import UsageRecorder
+from orod.domain.errors import ModelTimeoutError
 from orod.domain.models import EditProposal, Finding, PatchProposal, RepositorySnapshot
 
 
@@ -33,7 +36,13 @@ async def list_installed_models(base_url: str) -> list[str]:
 class OllamaLLMProvider(UsageRecorder):
     provider_name = "ollama"
 
-    def __init__(self, base_url: str, model: str) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        num_ctx: int = 16_384,
+        timeout_seconds: float = 180,
+    ) -> None:
         super().__init__(model)
         self._base_url = base_url.rstrip("/")
         self._model_name = model
@@ -41,8 +50,10 @@ class OllamaLLMProvider(UsageRecorder):
             base_url=self._base_url,
             model=model,
             temperature=0,
+            num_ctx=num_ctx,
             validate_model_on_init=False,
         )
+        self._timeout_seconds = timeout_seconds
 
     async def health(self) -> tuple[bool, str]:
         try:
@@ -74,22 +85,25 @@ class OllamaLLMProvider(UsageRecorder):
             snapshot, findings, source_files, previous_error, reviewer_feedback
         )
         with self.timed() as counters:
-            envelope: Any = await structured.ainvoke(
-                [SystemMessage(content=PATCH_SYSTEM_PROMPT), HumanMessage(content=prompt)]
-            )
+            # The answer is streamed, so an HTTP read timeout would only bound the gap
+            # between two chunks; this bounds the whole call.
+            try:
+                async with asyncio.timeout(self._timeout_seconds):
+                    envelope: Any = await structured.ainvoke(
+                        [SystemMessage(content=PATCH_SYSTEM_PROMPT), HumanMessage(content=prompt)]
+                    )
+            except TimeoutError as exc:
+                raise ModelTimeoutError(
+                    f"{self._model_name} did not answer within {self._timeout_seconds:g} seconds"
+                ) from exc
             raw = envelope.get("raw") if isinstance(envelope, dict) else None
             metadata = getattr(raw, "usage_metadata", None) or {}
             counters["input_tokens"] = int(metadata.get("input_tokens") or 0)
             counters["output_tokens"] = int(metadata.get("output_tokens") or 0)
-            parsed = envelope.get("parsed") if isinstance(envelope, dict) else envelope
-        # ``include_raw`` turns schema violations into a returned error rather than an
-        # exception, so a malformed model response degrades to "no patch" instead of
-        # failing the whole run.
-        if parsed is None:
-            return None
-        return to_patch_proposal(
-            parsed if isinstance(parsed, EditProposal) else EditProposal.model_validate(parsed)
-        )
+            # ``include_raw`` returns a schema violation as an empty ``parsed`` value rather
+            # than raising it. Validated inside the block, so it counts as a failed call.
+            edits = parse_edits(envelope.get("parsed") if isinstance(envelope, dict) else envelope)
+        return to_patch_proposal(edits)
 
 
 class DeterministicDemoPatchProvider(UsageRecorder):

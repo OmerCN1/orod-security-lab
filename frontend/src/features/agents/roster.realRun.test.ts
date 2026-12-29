@@ -55,7 +55,7 @@ describe('the strip, against a real paused run', () => {
     expect(developer.steps.map((step) => step.ok)).toEqual([false, true])
     expect(developer.steps[0].detail).toContain('corrupt patch')
     expect(developer.steps.every((step) => step.model)).toBe(true)
-    expect(developer.headline).toContain('would not apply')
+    expect(developer.headline).toContain('could not be used')
   })
 
   it('shows which validation gates failed', () => {

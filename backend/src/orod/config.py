@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     chat_model: str = "qwen2.5-coder:14b"
     embedding_model: str = "nomic-embed-text"
+    # Ollama picks its own window when none is sent - 4k tokens on many machines - and
+    # silently drops whatever does not fit, so the size is always stated.
+    ollama_num_ctx: int = Field(default=16_384, ge=2_048)
     anthropic_api_key: str = ""
     llm_max_output_tokens: int = 16_000
     llm_timeout_seconds: int = 180

@@ -22,6 +22,10 @@ class PatchRejectedError(OrodError):
     """A generated patch violated safety constraints."""
 
 
+class ModelTimeoutError(OrodError):
+    """The model did not answer within the configured time limit."""
+
+
 class RunNotFoundError(OrodError):
     """Requested run does not exist."""
 

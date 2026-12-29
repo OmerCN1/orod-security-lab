@@ -88,18 +88,20 @@ async def test_anthropic_requests_edits_with_structured_output() -> None:
     provider = AnthropicLLMProvider(api_key="test", model="claude-sonnet-5")
     captured: dict[str, Any] = {}
 
-    async def parse(**kwargs: Any) -> SimpleNamespace:
+    async def create(**kwargs: Any) -> SimpleNamespace:
         captured.update(kwargs)
         return SimpleNamespace(
             stop_reason="end_turn",
-            parsed_output=RESPONSE,
+            content=[SimpleNamespace(type="text", text=RESPONSE.model_dump_json())],
             usage=SimpleNamespace(input_tokens=7, output_tokens=3),
         )
 
-    provider._client = SimpleNamespace(messages=SimpleNamespace(parse=parse))  # type: ignore[assignment]  # noqa: SLF001
+    provider._client = SimpleNamespace(messages=SimpleNamespace(create=create))  # type: ignore[assignment]  # noqa: SLF001
 
     proposal = await provider.propose_patch(SNAPSHOT, [FINDING], SOURCES)
 
-    assert captured["output_format"] is EditProposal
+    output_format = captured["output_config"]["format"]
+    assert output_format["type"] == "json_schema"
+    assert set(output_format["schema"]["properties"]) == set(EditProposal.model_fields)
     assert captured["system"] == PATCH_SYSTEM_PROMPT
     assert proposal is not None and proposal.edits == RESPONSE.edits

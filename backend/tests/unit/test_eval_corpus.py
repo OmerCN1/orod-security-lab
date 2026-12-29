@@ -33,6 +33,15 @@ def test_non_clean_cases_declare_at_least_one_expected_finding() -> None:
             assert case.expected_findings, f"{case.id} declares no expected finding"
 
 
+def test_every_fix_case_has_a_regression_guard() -> None:
+    """Without one, a patch that breaks the code still counts as an auto-fix."""
+    for case in load_cases():
+        present = any((CASES_ROOT / case.id / "repo" / "tests").glob("test_*.py"))
+        assert case.has_tests == present, f"{case.id}: has_tests does not match its files"
+        if case.expected_outcome == "fix":
+            assert present, f"{case.id} is scored on fixes but has no tests"
+
+
 def test_every_pinned_dependency_has_a_recorded_osv_response() -> None:
     """The corpus must stay hermetic: an unrecorded pin would need a live OSV query."""
     for case in load_cases():

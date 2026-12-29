@@ -93,8 +93,8 @@ function lifecycleOf(events: RunEvent[], live: boolean): Lifecycle {
   const started = events.filter((event) => event.event_type === 'agent_started').length
   const completed = events.filter((event) => event.event_type === 'agent_completed').length
   const pending = started > completed
-  // `started > completed` is normal even for a finished agent: the developer announces
-  // every attempt but only completes a successful one. So once the run is no longer
+  // `started > completed` is normal even for a finished agent: runs recorded before
+  // rejected attempts were completed have it. So once the run is no longer
   // live - nothing is in flight - any agent that reported a completion has finished.
   return { started, completed, pending, finished: completed > 0 && (!pending || !live) }
 }
@@ -305,7 +305,7 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
       headline:
         attempts.length === 0
           ? `Attempt 1 — asking ${run.model ?? 'the model'} for a patch…`
-          : `Attempt ${current} — ${refused ? 'the previous diff would not apply' : 'the previous patch was sent back'}, trying again…`,
+          : `Attempt ${current} — ${refused ? 'the previous patch could not be used' : 'the previous patch was sent back'}, trying again…`,
       steps,
     }
   }
@@ -315,7 +315,7 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
   if (run.patch) {
     headline =
       rejected > 0
-        ? `Took ${plural(attempts.length, 'attempt')} — ${rejected} came back as a diff that would not apply. Patched ${plural(run.patch.changed_files.length, 'file')}.`
+        ? `Took ${plural(attempts.length, 'attempt')} — ${rejected} could not be used. Patched ${plural(run.patch.changed_files.length, 'file')}.`
         : attempts.length > 1
           ? `Patched ${plural(run.patch.changed_files.length, 'file')} on attempt ${attempts.length}. ${attempts.length === 2 ? 'The first was' : `The first ${attempts.length - 1} were`} sent back.`
           : `Patched ${plural(run.patch.changed_files.length, 'file')} first time.`
@@ -332,7 +332,7 @@ function developer({ run, events, life }: Context): Partial<AgentSnapshot> {
         ? {
             tone: 'bad',
             title: 'No patch was applied.',
-            detail: 'Every attempt produced a diff git apply refused, so nothing was changed.',
+            detail: 'Every answer from the model was refused before it touched a file, so nothing was changed.',
           }
         : null,
   }
