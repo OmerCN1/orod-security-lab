@@ -1,6 +1,6 @@
 # OROD yol haritası: RAG, dayanıklılık, ikinci model
 
-Tarih: 2026-12-29 · Durum: **onaylandı** · Faz 0, 1 ve 2 tamamlandı (2026-12-29).
+Tarih: 2026-12-29 · Durum: **onaylandı** · Faz 0, 1, 2 ve 3 tamamlandı (2026-12-29).
 Gemini ve Codex planı kodla karşılaştırarak eleştirdi; kabul edilenler işlendi (en altta).
 
 ## Amaç
@@ -82,7 +82,7 @@ Dayanıklılık da öne alınmalı: bağımsız ve demoda en görünür parça.
 yakaladığı ve kurulu paketlerle çalışan konulardan seçildi; Django, Flask ve Semgrep bu yüzden yok. Gerçek CVE
 alınmadı: bu kümeler proje başına ayrı ortam kurulumu ister.
 
-### Faz 3: RAG (büyük, üç adım)
+### Faz 3: RAG (büyük, üç adım) — tamamlandı
 
 **3a. Rehberler.** Desteklenen CWE'ler için kısa düzeltme rehberleri; her parçada CWE, framework, kaynak
 adresi, sürüm. Yeni Chroma koleksiyonu. Semgrep "CWE-89: ..." yazdığı için CWE biçimi eşitlenir.
@@ -100,6 +100,14 @@ Sonuçlar vaka vaka eşleştirilir. 12 vakada bir vaka yaklaşık 8 puan eder: k
 fark belirsizse vaka sayısı artırılır.
 
 **Bitti sayılır:** İki tablo README'de. RAG yarar sağlamazsa o da yazılır.
+
+**Sonuç:** Doğru rehberi ilk sıraya koyma: kuralla arama 44/57, embedding 40/57, kural + modele seçtirme
+54/57. Embedding bu yüzden ürüne girmedi (ADR 0014). Düzeltme: 15/29'dan 16/29'a; zor vakalar 0'dan 2'ye,
+temel vakalar 15'ten 14'e. Fark küçük, kanıt sayılmaz. Kalan hatalar artık çoğunlukla bilgi değil, düzenleme
+hatası (tanımsız ad, eksik import, dosyadan yanlış alıntı).
+**Plandan sapmalar:** Rehberler OWASP metni değil, kendi cümleleriyle yazıldı; ayrı lisans dosyası gerekmedi.
+58 rehber için Chroma koleksiyonu açılmadı. Cross-encoder denenmedi, çünkü model dosyası indirmek gerekiyordu;
+yeniden sıralamayı zaten yüklü olan model yaptı. B607 onarım kuralı açık kaldı, üç kolda da aynı çalışıyor.
 
 ### Faz 4: Paralel tarama (küçük)
 

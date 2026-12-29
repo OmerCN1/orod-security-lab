@@ -18,10 +18,9 @@ The model is one part of a mostly deterministic pipeline. Scanners decide what i
 vulnerable, OROD builds the diff, validation decides whether a patch is acceptable, and a
 person decides whether it is published. The model only writes code edits.
 
-With a local model (`qwen2.5-coder:14b`), OROD produces a validated fix for **15 of the 17
-basic cases** in its own test corpus, with no regressions, and for **none of the 12 hard
-cases**, which need knowledge of a library. Closing that gap is the current work. See
-[Evaluation](#evaluation).
+With a local model (`qwen2.5-coder:14b`), OROD fixes **14 of the 17 basic cases** in its own
+test corpus, with no regressions, and **2 of the 12 hard cases**, which need knowledge of a
+library. Without its fix guides the numbers are 15 and 0. See [Evaluation](#evaluation).
 
 ## Contents
 
@@ -123,17 +122,25 @@ findings are reported but left for a person, because a safe rewrite depends on i
 
 ### Where RAG fits
 
-OROD uses retrieval, but only as background for the reader:
+Retrieval has two separate jobs.
 
-1. OSV returns the advisories that match the repository's exact dependency versions.
-2. Each advisory is embedded with `nomic-embed-text` and stored in a local Chroma index.
-3. For each code finding, the two closest advisories are retrieved by cosine similarity.
-4. They are shown with that finding in the dashboard. The model does not see them: they
-   describe the repository's packages, not the flagged code.
+**Fix guides, for the model.** OROD ships 58 short guides, each about one situation: a sort
+column that cannot be a bound parameter, a password hash, a shell pipeline. For each finding it
+will patch, OROD takes the guides written for the scanner's rule and lets the run's model pick
+the one that fits the flagged function, or none. That guide goes into the patch prompt and is
+shown with the finding in the dashboard. When picking fails, the plain rule lookup is used and
+the run says so.
 
-Retrieval runs only when the current scan indexed at least one advisory, and a failed
-embedding or search leaves the context empty instead of failing the run. Similar text is
-not evidence, so retrieval never adds, removes or ranks a finding.
+Embeddings were tried for this job and left out, because they were no better than looking up
+the rule. The comparison is in [Evaluation](#is-the-right-guide-found), the reasoning in
+[ADR 0014](docs/decisions/0014-fix-guides-picked-by-the-model.md).
+
+**Package advisories, for the reader.** Advisories that OSV returns for the repository's
+dependencies are embedded with `nomic-embed-text` in a local Chroma index. The two closest are
+shown with each code finding. The model does not see them: they describe packages, not the
+flagged code. This runs only when the scan indexed at least one advisory.
+
+Similar text is not evidence, so neither job adds, removes or ranks a finding.
 
 ### Patches
 
@@ -340,7 +347,7 @@ to the event stream or replay a finished run. More detail is in
 |---|---|
 | Agent workflow | LangGraph with SQLite checkpoints |
 | Models | Ollama (local) or Anthropic, behind one interface and one shared prompt |
-| Retrieval | Chroma and `nomic-embed-text` |
+| Retrieval | Fix guides by scanner rule, picked by the model; Chroma and `nomic-embed-text` for advisories |
 | Security data | Bandit, Semgrep, OSV |
 | Backend | Python 3.12, FastAPI, Pydantic, server-sent events |
 | Frontend | React 19, TypeScript, Tailwind CSS, Vite |
@@ -357,8 +364,10 @@ real agent pipeline.
 
 | Model | Detection F1 | Recall | Precision | Auto-fix rate | Hard cases | Validated but unsafe | Patch validity | Policy | Regressions | Median run | Tokens | Cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `deterministic-baseline` | 1.00 | 100% | 100% | 7% (2/29) | 0/12 | 0 | 13% | 2/2 | 0 | 0.6s | 0 | $0.00 |
-| `qwen2.5-coder:14b` | 1.00 | 100% | 100% | 52% (15/29) | 0/12 | 2 | 93% | 2/2 | 0 | 16.0s | 28,840 | $0.00 |
+| `deterministic-baseline` | 1.00 | 100% | 100% | 7% (2/29) | 0/12 | 0 | 13% | 2/2 | 0 | 0.7s | 0 | $0.00 |
+| `qwen2.5-coder:14b (guides: off)` | 1.00 | 100% | 100% | 52% (15/29) | 0/12 | 2 | 90% | 2/2 | 0 | 15.5s | 33,930 | $0.00 |
+| `qwen2.5-coder:14b (guides: rule)` | 1.00 | 100% | 100% | 52% (15/29) | 1/12 | 2 | 90% | 2/2 | 0 | 13.1s | 52,056 | $0.00 |
+| `qwen2.5-coder:14b (guides: model)` | 1.00 | 100% | 100% | 55% (16/29) | 2/12 | 1 | 87% | 2/2 | 0 | 14.6s | 53,884 | $0.00 |
 
 <!-- EVAL_TABLE_END -->
 
@@ -373,18 +382,36 @@ real agent pipeline.
 - The **`deterministic-baseline`** row shows what OROD fixes with no model. Subtract it from
   a model row to see what the model adds.
 
-On the basic cases the local model fixed SQL injection, shell injection, `eval`/`exec`,
-unsafe `pickle` and YAML loading, disabled TLS checks, weak hashes and more. It failed two: a
-hardcoded password, where its patch did not import `os` correctly, and a hardcoded temporary
-path, where it broke a test. Validation refused both patches.
+The three model rows differ only in the [fix guides](#where-rag-fits) in the prompt: none, the
+ones the scanner rule finds, or the one the model picks, which is the default.
 
-It solved no hard case, twice in a row with identical answers. Most of its answers show
-missing knowledge: `ORDER BY :sort`, `autoescape=True` for a plain-text mail,
-`ast.literal_eval` for a formula with names. Validation refused nine of the twelve and one
-ended in a timeout, but **two unsafe patches passed**: MD5 for passwords was only marked
-`usedforsecurity=False`, and a TLS context was moved to 1.2 but still verified nothing. A
-passed validation means that nothing broke and the scanner is quiet. It does not prove that
-the hole is closed, which is why a person decides.
+**The guides help a little.** With them the model solves two hard cases instead of none (safe
+tar extraction and a TLS context that verifies its peer), and one unsafe patch passes instead
+of two. It also loses one basic case, so the total moves from 15 to 16 of 29 for about 60%
+more tokens. The run was repeated with identical outcomes, but one case more is not proof that
+guides help in general.
+
+The remaining failures are mostly no longer about knowledge. Given the right guide, the model
+often copies its idea and then breaks the edit: it calls a helper it never defined, forgets an
+import, or quotes the file inexactly. Validation refuses those patches.
+
+**One unsafe patch still passed**: an HTML mail template whose file extension the new escaping
+setting does not cover. A passed validation means that nothing broke and the scanner is quiet.
+It does not prove that the hole is closed, which is why a person decides.
+
+#### Is the right guide found?
+
+71 small files, each with one Bandit finding. For 57 of them the library has a guide that
+solves it; for 14 it has none, and the right answer is no guide.
+
+| Method | Right guide first | Guide given when none fits | Time per finding |
+|---|---|---|---|
+| Rule lookup | 44/57 | 3/14 | under 1 ms |
+| Embedding | 40/57 | 3/14 | 23 ms |
+| Embedding and keywords | 41/57 | 3/14 | 24 ms |
+| Rule lookup, then embedding | 42/57 | 3/14 | 23 ms |
+| **Rule lookup, then the model picks one** | **54/57** | **1/14** | 1.6 s |
+| Embedding, then the model picks one | 53/57 | 4/14 | 2.7 s |
 
 These numbers describe small, single-problem repositories. They show that the pipeline works
 and let models be compared; they do not predict the fix rate on a large codebase.
@@ -393,6 +420,7 @@ and let models be compared; they do not predict the fix rate on a large codebase
 make eval                                     # baseline without a model
 make eval MODELS="--model qwen2.5-coder:14b"  # compare a model with the baseline
 make eval-publish MODELS="--model qwen2.5-coder:14b"  # also refresh this table
+make eval-retrieval                           # is the right guide found?
 make eval-list                                # list the corpus
 ```
 
@@ -504,6 +532,8 @@ the most important ones; [`.env.example`](.env.example) has more.
 | `OROD_EMBEDDING_MODEL` | `nomic-embed-text` | Model that embeds advisories |
 | `OROD_OLLAMA_BASE_URL` | `http://localhost:11434` | Where Ollama runs |
 | `OROD_OLLAMA_NUM_CTX` | `16384` | Context window requested from Ollama, in tokens |
+| `OROD_OLLAMA_MAX_OUTPUT_TOKENS` | `2048` | Longest answer accepted from an Ollama model |
+| `OROD_GUIDE_RETRIEVAL` | `model` | How a fix guide is found: `off`, `rule` or `model` |
 | `OROD_LLM_TIMEOUT_SECONDS` | `180` | Time limit for one model call |
 | `OROD_FALLBACK_MODEL` | *(empty)* | Model asked when the first one does not answer |
 | `OROD_ANTHROPIC_API_KEY` | *(empty)* | Needed for `claude-*` models |
