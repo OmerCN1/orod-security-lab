@@ -38,7 +38,7 @@ class BanditScanner:
     async def scan(self, snapshot: RepositorySnapshot) -> list[Finding]:
         with filtered_copy(snapshot, self._max_file_bytes, self._workspace_root) as root:
             result = await self._runner.run(
-                [sys.executable, "-I", "-m", "bandit", "-r", ".", "-f", "json"],
+                [sys.executable, "-I", "-m", "bandit", "-q", "-r", ".", "-f", "json"],
                 root,
                 max_output_chars=5_000_000,
             )
