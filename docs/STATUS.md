@@ -6,6 +6,19 @@ Phase 9 — Agent-centred dashboard
 
 ## Completed
 
+- Fix guides (ADR 0014, Phase 3 of the plan below). 58 guides, written blind to the corpus, are
+  found by scanner rule; the run's model picks the one that fits the flagged function, and it
+  goes into the patch prompt and the dashboard. `make eval-retrieval` compares six methods on
+  71 labelled findings: right guide first 44/57 by rule, 40/57 by embedding, 54/57 when the
+  model picks, so embeddings stayed out of the product. `--guides` compares the fix rate:
+  15/29 without guides, 16/29 with them (hard 0 to 2 of 12, basic 15 to 14 of 17, unsafe
+  patches that pass 2 to 1). A small gain, repeated once with identical outcomes.
+- An Ollama answer is limited to `OROD_OLLAMA_MAX_OUTPUT_TOKENS` (2048). A model repeating
+  itself now fails the attempt, with the reason in the repair prompt, instead of running into
+  the call timeout.
+- Bandit works on repositories with more than 50 Python files. It drew a progress bar on
+  stdout in front of its JSON there, so every such scan was reported as failed.
+
 - Hard evaluation cases (Phase 2 of the plan below). Twelve cases whose fix needs knowledge
   of the library, each with a hidden attack test that runs after the run has ended, a real
   fix and, for eleven, a cosmetic fix that silences the scanner. All eleven cosmetic fixes
@@ -300,10 +313,12 @@ Phase 9 — Agent-centred dashboard
 
 ## Next Exact Task
 
-- Phase 3 of `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`: remediation guides
-  by CWE and framework, a retrieval benchmark, then no guide / direct CWE lookup / best
-  retrieval on the hard cases. Write the guides from their sources, not from the cases or
-  their `reference/` files. First bound the length of an Ollama answer (see Known Issues).
+- Help the model apply what it is told. With the right guide most hard cases now fail on the
+  edit itself: an undefined helper, a missing import, an inexact quote of the file. Candidates:
+  a second repair attempt, and not offering a guide whose library the file cannot import.
+  Measure on new cases: the twelve hard ones have now informed this decision.
+- Then Phase 4 (parallel scanners) or Phase 5 (a critic model) of
+  `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`.
 - Decide whether repository suppression comments (`# nosec`, `# nosemgrep`) should be
   ignored (`bandit --ignore-nosec`, `semgrep --disable-nosem`): they let repository
   content hide findings. Measure the corpus before and after.
@@ -318,8 +333,11 @@ Phase 9 — Agent-centred dashboard
 
 - Validation cannot tell a real fix from one that only silences the scanner; the hard cases
   measure how often that happens. The human review is the only guard.
-- An Ollama answer has no length limit. On `shell-pipeline` the model repeats itself until the
-  180-second call limit, so the run ends without a patch instead of using its repair attempt.
+- A fix guide can name a package the repository does not have, although the model may not add
+  dependencies (`password-hash-md5` gets the Argon2 guide although one for `hashlib.scrypt`
+  exists).
+- The held-out retrieval queries changed the choice of method, so they no longer test it.
+- `exec-dynamic-code` is solved without guides and lost with them.
 - The Docker isolation test and model suites are not part of CI; CI runs the backend and
   frontend jobs only (both green on GitHub since `55fbcc2`).
 - The dashboard relies on the Vite dev proxy for the API token; a production build
@@ -362,6 +380,14 @@ Phase 9 — Agent-centred dashboard
 
 ## Last Verified Commands
 
+- Fix guides: `python -m evals run --model qwen2.5-coder:14b --guides off --guides rule --guides
+  model --publish` on 33 cases, run twice with the same outcome, guides and token count in every
+  case; without guides every outcome equals the previous published run. The deterministic
+  baseline is unchanged. `python -m evals.retrieval.benchmark` on both splits. Backend unit 347,
+  integration 159 and e2e 26 passed, with the opt-in Docker test and one case without a
+  cosmetic fix skipped; Ruff and strict mypy (93
+  source files) passed. Frontend: 85 tests, ESLint and build passed. The dashboard change was
+  checked by component tests only, not in a browser.
 - Hard cases: `python -m evals run --model qwen2.5-coder:14b --publish` — 33 cases, F1 1.00,
   basic 15/17 as before, hard 0/12; `--tier hard` repeated with the same outcome and output
   token count in every case. `tests/integration/test_hard_cases.py` passed: every attack test

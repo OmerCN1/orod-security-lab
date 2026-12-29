@@ -11,6 +11,8 @@ make eval MODELS="--model qwen2.5-coder:14b"               # one model vs the ba
 make eval MODELS="--model qwen2.5-coder:14b --model claude-opus-5"
 make eval-publish MODELS="--model claude-opus-5"           # also refresh docs/evals/latest.*
 make eval EVAL_ARGS="--tier hard" MODELS="--model qwen2.5-coder:14b"  # hard cases only
+make eval EVAL_ARGS="--guides off --guides model" MODELS="--model qwen2.5-coder:14b"  # with and without fix guides
+make eval-retrieval                                        # is the right guide found?
 make eval-list                                             # show the corpus
 ```
 
@@ -111,6 +113,48 @@ a scanner upgrade that shifts a line does not read as a miss.
 **Cost** - token counts come from the provider's own usage metadata. Locally hosted models
 report `$0.00`; hosted models are priced from the table in `evals/metrics.py`. An
 unrecognised hosted model reports `unknown` rather than silently claiming it was free.
+
+## Fix guides
+
+Two questions are measured apart, because a good search with useless guides and a bad search
+with good guides look the same in the fix rate.
+
+**Is the right guide found?** `make eval-retrieval` runs Bandit on the files in
+`backend/evals/retrieval/queries.json`, asks each search method for a guide and compares the
+answer with the labels. 57 findings have a guide that solves them; 14 have none, and the right
+answer there is no guide. `Hit@1` and `Hit@3` count the findings with a right guide in the
+first one and three places, `MRR` averages one over its place.
+
+**Does the guide help the fix?** `--guides off`, `--guides rule` and `--guides model` run the
+same corpus, model and prompt with a different source of guides. Naming more than one adds a
+row for each. Without the option, the suite uses the product's setting.
+
+Rules that keep the answer honest:
+
+- The guides were written by a model (Gemini) that saw only a list of Bandit rules, then checked
+  and completed by a second blind pass. Neither saw a corpus case, an attack test or a reference
+  fix. What was changed afterwards: errors the blind pass or a review reported, and guides that
+  can never help because the rule fires on every use of the API they keep.
+- The query files were written by another model (Codex) that saw neither guides nor cases. The
+  labels were set before any method was run. One was corrected afterwards, when a review showed
+  that the guide it named cannot solve the finding (`startup-settings-script`).
+- A guide is never edited because of how a case went. `tests/unit/test_fix_guides.py` checks the
+  form of every guide and that its own example no longer triggers the rule it fixes.
+- A third of the queries (`tune`) was used to choose the searched text and the similarity limit.
+  The rest (`test`) was only measured, until its result changed the choice of method (ADR 0014).
+
+Result on 2026-12-29, with `qwen2.5-coder:14b` as the model that picks:
+
+| Method | Hit@1 tune | Hit@1 test | Hit@3 test | MRR test | Wrong guide, both |
+|---|---|---|---|---|---|
+| rule lookup | 16/19 | 28/38 | 32/38 | 0.82 | 3/14 |
+| embedding | 17/19 | 23/38 | 30/38 | 0.69 | 3/14 |
+| embedding + keywords | 16/19 | 25/38 | 31/38 | 0.75 | 3/14 |
+| rule lookup + embedding | 17/19 | 25/38 | 36/38 | 0.80 | 3/14 |
+| rule lookup + model picks one | 17/19 | 37/38 | 37/38 | 0.97 | 1/14 |
+| embedding + model picks one | 17/19 | 36/38 | 36/38 | 0.95 | 4/14 |
+
+The query files are short and hold one finding each, so real code is harder than this.
 
 ## Headless mode
 
