@@ -694,6 +694,8 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 "phase": RunPhase.DEVELOPER.value,
                 "patch": None,
                 "attempt": attempt,
+                # Declining is final; an earlier unusable answer must not ask for a repair.
+                "errors": [],
                 **carried,
             }
 
