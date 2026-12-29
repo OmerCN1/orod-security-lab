@@ -29,7 +29,7 @@ from evals.osv_replay import load_recordings, replay_transport
 from orod.adapters.scanners.osv import OSVVulnerabilityAdapter
 from orod.application.finding_regressions import introduced_high_risk
 from orod.application.run_analysis import RunCoordinator
-from orod.config import Settings
+from orod.config import GuideMode, Settings
 from orod.domain.errors import RunAlreadyFinishedError
 from orod.domain.findings import deduplicate_findings
 from orod.domain.models import Finding, FindingSource, RunCreate, RunRecord
@@ -44,7 +44,13 @@ TERMINAL_STATUSES = {"completed", "failed", "cancelled"}
 DEFAULT_CASE_TIMEOUT_SECONDS = 600
 
 
-def build_settings(workspace: Path, model: str, use_llm: bool, command_timeout: int) -> Settings:
+def build_settings(
+    workspace: Path,
+    model: str,
+    use_llm: bool,
+    command_timeout: int,
+    guides: GuideMode = "model",
+) -> Settings:
     """Isolated, hermetic settings for one suite.
 
     Every stateful path is redirected into a scratch directory, external scanners and
@@ -60,6 +66,7 @@ def build_settings(workspace: Path, model: str, use_llm: bool, command_timeout: 
         fixture_root=CASES_ROOT,
         chat_model=model,
         use_llm=use_llm,
+        guide_retrieval=guides,
         # A suite measures one model; an answer from another one would be credited to it.
         fallback_model="",
         # The harness is headless: the review node must decide automatically, or every
@@ -168,9 +175,7 @@ async def _attack(app: FastAPI, case: EvalCase, record: RunRecord, result: CaseR
     snapshot = record.repository
     if case.attack_dir is None or snapshot is None:
         return
-    command = await _runner(app).run(
-        attack_command(case.attack_dir), Path(snapshot.workspace_path)
-    )
+    command = await _runner(app).run(attack_command(case.attack_dir), Path(snapshot.workspace_path))
     outcome = (
         AttackResult(error="timed out")
         if command.timed_out
@@ -210,10 +215,9 @@ async def run_case(app: FastAPI, case: EvalCase, timeout_seconds: float) -> Case
     # A run that ended because the model was gone says nothing about that model's patches.
     result.error = record.error or record.model_error
     result.duration_ms = (
-        record.metrics.duration_ms
-        if record.metrics
-        else int((time.monotonic() - started) * 1000)
+        record.metrics.duration_ms if record.metrics else int((time.monotonic() - started) * 1000)
     )
+    result.guides = sorted({guide.id for item in record.findings for guide in item.guides})
     result.detected_rules = sorted({item.rule_id for item in record.findings})
     result.detection = score_detection(
         case, [(item.rule_id, item.file_path) for item in record.findings]
@@ -253,6 +257,7 @@ async def run_suite(
     scratch_root: Path,
     case_timeout: float = DEFAULT_CASE_TIMEOUT_SECONDS,
     command_timeout: int = 120,
+    guides: GuideMode = "model",
     progress: Any | None = None,
 ) -> SuiteResult:
     """Replay the whole corpus against one model configuration."""
@@ -262,6 +267,7 @@ async def run_suite(
         model=model,
         provider="deterministic" if not use_llm else "",
         use_llm=use_llm,
+        guides=guides if use_llm else "off",
         started_at=started_at,
     )
     workspace = scratch_root / label.replace("/", "_").replace(":", "_")
@@ -269,7 +275,7 @@ async def run_suite(
         shutil.rmtree(workspace)
     workspace.mkdir(parents=True)
 
-    settings = build_settings(workspace, model, use_llm, command_timeout)
+    settings = build_settings(workspace, model, use_llm, command_timeout, guides)
     vulnerabilities = OSVVulnerabilityAdapter(transport=replay_transport(load_recordings(cases)))
     try:
         async with running_app(settings, vulnerabilities) as app:

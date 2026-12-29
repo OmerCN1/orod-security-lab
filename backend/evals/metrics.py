@@ -95,6 +95,8 @@ class CaseResult(BaseModel):
     error: str | None = None
 
     detected_rules: list[str] = Field(default_factory=list)
+    # Fix guides attached to the findings, whether or not the model followed them.
+    guides: list[str] = Field(default_factory=list)
     detection: DetectionScore = Field(default_factory=DetectionScore)
 
     patch_generated: bool = False
@@ -298,6 +300,8 @@ class SuiteResult(BaseModel):
     model: str
     provider: str
     use_llm: bool
+    # How fix guides were found: off, rule or model.
+    guides: str = "off"
     started_at: str
     finished_at: str = ""
     skipped_reason: str | None = None

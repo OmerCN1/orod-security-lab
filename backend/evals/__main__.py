@@ -5,6 +5,7 @@ import asyncio
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import get_args
 
 from evals.gate import suite_drift
 from evals.manifest import CASES_ROOT, load_cases
@@ -12,6 +13,7 @@ from evals.metrics import EvalReport
 from evals.osv_replay import record
 from evals.report import git_commit, publish, render_comparison_table, write_report
 from evals.runner import DEFAULT_CASE_TIMEOUT_SECONDS, run_suite
+from orod.config import GuideMode, Settings
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_ROOT.parent
@@ -23,17 +25,25 @@ def _progress(label: str, index: int, total: int, case_id: str) -> None:
     print(f"  [{label}] {index}/{total} {case_id}", file=sys.stderr, flush=True)
 
 
+def guide_modes(args: argparse.Namespace) -> list[GuideMode]:
+    """The modes named on the command line, otherwise the one the product would use."""
+    return args.guides or [Settings().guide_retrieval]
+
+
 async def _run(args: argparse.Namespace) -> int:
     cases = load_cases(CASES_ROOT, args.case or None, args.tier or None)
     if not cases:
         print("no cases selected", file=sys.stderr)
         return 1
 
-    suites_to_run: list[tuple[str, str, bool]] = []
+    suites_to_run: list[tuple[str, str, bool, GuideMode]] = []
     if not args.no_baseline:
-        suites_to_run.append((BASELINE_LABEL, "deterministic", False))
+        suites_to_run.append((BASELINE_LABEL, "deterministic", False, "off"))
+    modes = guide_modes(args)
     for model in args.model:
-        suites_to_run.append((model, model, True))
+        for mode in modes:
+            label = model if len(modes) == 1 else f"{model} (guides: {mode})"
+            suites_to_run.append((label, model, True, mode))
 
     scratch = Path(args.scratch or (BACKEND_ROOT / ".eval-scratch"))
     scratch.mkdir(parents=True, exist_ok=True)
@@ -44,7 +54,7 @@ async def _run(args: argparse.Namespace) -> int:
         corpus_size=len(cases),
         scanners=SCANNERS,
     )
-    for label, model, use_llm in suites_to_run:
+    for label, model, use_llm, mode in suites_to_run:
         print(f"running suite {label} over {len(cases)} case(s)", file=sys.stderr, flush=True)
         suite = await run_suite(
             label,
@@ -54,6 +64,7 @@ async def _run(args: argparse.Namespace) -> int:
             scratch_root=scratch,
             case_timeout=args.case_timeout,
             command_timeout=args.command_timeout,
+            guides=mode,
             progress=_progress,
         )
         if suite.skipped_reason:
@@ -137,6 +148,13 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--case", action="append", default=[], help="restrict to a case id")
     run.add_argument(
         "--tier", choices=["basic", "hard"], action="append", default=[], help="restrict to a tier"
+    )
+    run.add_argument(
+        "--guides",
+        choices=get_args(GuideMode),
+        action="append",
+        default=[],
+        help="how fix guides are found; repeat to compare (default: the product setting)",
     )
     run.add_argument("--out", help="report output directory")
     run.add_argument("--scratch", help="scratch directory for run workspaces")
