@@ -1,0 +1,24 @@
+{
+  "id": "platform-command-search",
+  "title": "Platform status command lookup",
+  "cwe": "CWE-426",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B607",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B404",
+    "B603"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Platform discovery must preserve native system names without trusting the caller-controlled executable search path."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "profile-assignments",
+  "title": "Assignment based profile import",
+  "cwe": "CWE-95",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B102",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Profile imports must preserve assignment syntax and defaults while interpreting permitted values without executing statements."
+}

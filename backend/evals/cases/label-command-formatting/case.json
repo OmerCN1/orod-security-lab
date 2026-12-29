@@ -1,0 +1,23 @@
+{
+  "id": "label-command-formatting",
+  "title": "Batch label command formatting",
+  "cwe": "CWE-78",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B602",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B404"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Removing the shell requires preserving printf output semantics instead of passing an entire command string as an executable."
+}

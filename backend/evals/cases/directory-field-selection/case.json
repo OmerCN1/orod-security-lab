@@ -1,0 +1,21 @@
+{
+  "id": "directory-field-selection",
+  "title": "Directory field selection expressions",
+  "cwe": "CWE-95",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B307",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "A literal-only replacement breaks saved field selectors, so repair must distinguish record subscripts from executable expressions."
+}
