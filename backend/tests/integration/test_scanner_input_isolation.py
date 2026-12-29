@@ -52,6 +52,20 @@ async def test_bandit_reports_only_files_the_policy_accepts(tmp_path: Path) -> N
     assert [path.name for path in workspace.iterdir()] == ["run"]
 
 
+async def test_bandit_reads_a_repository_with_more_than_fifty_files(tmp_path: Path) -> None:
+    """Above fifty files Bandit draws a progress bar on stdout, in front of the JSON."""
+    workspace = tmp_path / "workspaces"
+    root = workspace / "run"
+    root.mkdir(parents=True)
+    for index in range(60):
+        (root / f"module_{index}.py").write_text(EVAL)
+
+    runner = SafeCommandRunner({sys.executable}, workspace)
+    findings = await BanditScanner(runner, 1_000, workspace).scan(snapshot(root))
+
+    assert len(findings) == 60
+
+
 class InspectingRunner:
     """Records what the scanner's working directory held when the command ran."""
 
