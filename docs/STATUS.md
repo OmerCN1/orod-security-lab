@@ -6,6 +6,16 @@ Phase 9 — Agent-centred dashboard
 
 ## Completed
 
+- Model-call groundwork (Phase 0 of
+  `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`).
+  Ollama calls now state their context window (`OROD_OLLAMA_NUM_CTX`, 16384); without it
+  Ollama chose 4096 tokens on this machine. `OROD_LLM_TIMEOUT_SECONDS` now bounds the
+  whole Ollama call, not only Anthropic's. An answer outside the edit schema uses the
+  repair attempt instead of ending as "no patch" and counts as a failed call; a refusal is
+  still final. A rejected attempt emits `agent_completed`. Package advisories are no longer
+  put in the patch prompt. Every `fix` case in the corpus now has a regression test, and a
+  unit test requires it.
+
 - Dashboard redesigned as a signal-box line diagram. The five agents are stations and the
   draft pull request is the last stop, barred in red while validation blocks the patch and
   in amber while it waits for approval. Patches sent back by the Validator or the reviewer
@@ -276,6 +286,8 @@ Phase 9 — Agent-centred dashboard
 
 ## Next Exact Task
 
+- Phase 1 of the plan above: classify model errors as transient or permanent, retry with a
+  total time limit, then fall back to a configured second model, and show it on the dashboard.
 - Decide whether repository suppression comments (`# nosec`, `# nosemgrep`) should be
   ignored (`bandit --ignore-nosec`, `semgrep --disable-nosem`): they let repository
   content hide findings. Measure the corpus before and after.
@@ -316,9 +328,11 @@ Phase 9 — Agent-centred dashboard
 - No Anthropic suite has been recorded; no credential is configured on this machine.
 - The corpus has one dependency case, and its OSV recording is a snapshot: re-recording
   can change the result.
-- `pickle-untrusted-data`, `xml-entity-expansion` and `jinja2-autoescape-disabled` import
-  third-party packages that are not installed in the fixture environment; they carry no
-  regression tests, so those cases are validated by scanners alone.
+- Flask and Paramiko are not installed in the fixture environment. The regression tests of
+  `flask-debug-enabled` and `paramiko-auto-add-host-key` run against small stand-ins, so
+  they guard the code's own behaviour, not its use of the real library.
+- A prompt longer than `OROD_OLLAMA_NUM_CTX` is still cut by Ollama without an error; OROD
+  does not measure the prompt before sending it.
 - A Starlette deprecation warning recommends future TestClient migration from `httpx` to `httpx2`.
 - External Semgrep rules and live OSV access require network availability; deterministic scanners continue.
 - Edits must copy indentation exactly; only trailing whitespace is forgiven. Files with
@@ -326,6 +340,13 @@ Phase 9 — Agent-centred dashboard
 
 ## Last Verified Commands
 
+- Model-call groundwork: `python -m evals run --model qwen2.5-coder:14b` on the unmodified
+  commit `bc08d3d` reproduced the published suite exactly (15/17, 13,437 tokens). After the
+  change: 15/17, the same two failures, no regressions, 13,942 tokens; the deterministic
+  baseline matches `docs/evals/latest.json`. The published report was not refreshed.
+  `exec-dynamic-code` now needs its repair attempt; it does so with a 4096-token window
+  too, so the shorter prompt causes it, not the larger window.
+  Backend tests, Ruff, strict mypy, frontend tests, ESLint and build passed.
 - Dashboard redesign: `npm test -- --run` 67 passed, `npm run lint`, `npx tsc -b` and
   `npm run build` clean. Browser pass on a copy of the local data at 1440, 1100 and 375px
   in both themes: replay, a published run's diff, a run failing without Ollama, and a live

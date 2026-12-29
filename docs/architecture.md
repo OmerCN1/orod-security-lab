@@ -14,7 +14,7 @@ React --REST/SSE--> FastAPI --> RunCoordinator --> LangGraph Team
 ```
 
 OSV package/version matching is authoritative. Vector similarity is used only
-to select compact advisory context for explanations and remediation prompts.
+to select advisory context shown next to a finding; it is not part of the patch prompt.
 
 Advisories are remediated deterministically: each OSV finding records the pinned
 dependency and the advisory's fixed releases, and the developer node moves every exact pin

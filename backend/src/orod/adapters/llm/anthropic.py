@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import anthropic
-from anthropic import AsyncAnthropic
+from anthropic import AsyncAnthropic, transform_schema
 
 from orod.adapters.llm.prompts import (
     PATCH_SYSTEM_PROMPT,
     build_patch_prompt,
+    parse_edits,
     to_patch_proposal,
 )
 from orod.adapters.llm.usage import UsageRecorder
@@ -19,12 +20,14 @@ SUPPORTED_MODELS: tuple[str, ...] = (
     "claude-haiku-4-5",
 )
 
+EDIT_SCHEMA = transform_schema(EditProposal)
+
 
 class AnthropicLLMProvider(UsageRecorder):
     """Claude-backed patch generation behind the same port as the local model.
 
-    Structured outputs are used so the response is a validated ``EditProposal``
-    rather than free text; the diff is rendered from its edits by the application.
+    Structured outputs constrain the answer to the ``EditProposal`` schema; the diff is
+    rendered from its edits by the application.
     """
 
     provider_name = "anthropic"
@@ -75,22 +78,22 @@ class AnthropicLLMProvider(UsageRecorder):
             snapshot, findings, source_files, previous_error, reviewer_feedback
         )
         with self.timed() as counters:
-            response = await self._client.messages.parse(
+            # Not `messages.parse`: it validates the text before anyone can look at the
+            # stop reason, so a refusal written in prose would read as a malformed answer.
+            response = await self._client.messages.create(
                 model=self._model_name,
                 max_tokens=self._max_output_tokens,
                 system=PATCH_SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": prompt}],
-                output_format=EditProposal,
+                output_config={"format": {"type": "json_schema", "schema": EDIT_SCHEMA}},
             )
             counters["input_tokens"] = int(response.usage.input_tokens or 0)
             counters["output_tokens"] = int(response.usage.output_tokens or 0)
-            # A safety decline or a truncated response yields no usable patch; the
-            # graph treats that the same as any other "no safe patch" outcome.
+            # A safety decline is an answer, not a malformed one: asking again would not
+            # change it, so the graph treats it as "no safe patch".
             if response.stop_reason == "refusal":
                 return None
-            parsed = response.parsed_output
-        if parsed is None:
-            return None
-        return to_patch_proposal(
-            parsed if isinstance(parsed, EditProposal) else EditProposal.model_validate(parsed)
-        )
+            edits = parse_edits(
+                "".join(block.text for block in response.content if block.type == "text")
+            )
+        return to_patch_proposal(edits)

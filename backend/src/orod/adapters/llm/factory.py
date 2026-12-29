@@ -22,7 +22,12 @@ def build_primary_provider(settings: Settings) -> LLMProvider:
             max_output_tokens=settings.llm_max_output_tokens,
             timeout_seconds=settings.llm_timeout_seconds,
         )
-    return OllamaLLMProvider(settings.ollama_base_url, settings.chat_model)
+    return OllamaLLMProvider(
+        settings.ollama_base_url,
+        settings.chat_model,
+        num_ctx=settings.ollama_num_ctx,
+        timeout_seconds=settings.llm_timeout_seconds,
+    )
 
 
 def build_llm_provider(settings: Settings) -> RoutingLLMProvider:

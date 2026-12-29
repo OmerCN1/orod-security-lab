@@ -11,7 +11,7 @@
     }
   ],
   "allowed_extra_rules": [],
-  "has_tests": false,
+  "has_tests": true,
   "tags": [
     "misconfiguration"
   ],

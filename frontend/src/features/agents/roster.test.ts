@@ -299,7 +299,7 @@ describe('buildRoster', () => {
     )
     const developer = roster.find((snapshot) => snapshot.definition.id === 'developer')
     expect(developer?.state).toBe('attention')
-    expect(developer?.headline).toContain('would not apply')
+    expect(developer?.headline).toContain('could not be used')
     expect(developer?.steps.map((step) => step.ok)).toEqual([false, true])
   })
 
@@ -345,7 +345,7 @@ describe('buildRoster', () => {
         true,
       ).find((snapshot) => snapshot.definition.id === 'developer')?.headline
     expect(retrying({ attempt: 1 })).toContain('sent back')
-    expect(retrying({ attempt: 1, reason: 'corrupt patch' })).toContain('would not apply')
+    expect(retrying({ attempt: 1, reason: 'corrupt patch' })).toContain('could not be used')
   })
 
   it('does not claim a first-time patch when validation sent earlier ones back', () => {

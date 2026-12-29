@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+from pydantic import ValidationError
+
+from orod.domain.errors import PatchRejectedError
 from orod.domain.models import EditProposal, Finding, PatchProposal, RepositorySnapshot
 
 MAX_PROMPT_FINDINGS = 10
+# Shown to the operator and to the model on its next attempt. The answer itself is left
+# out: it can quote repository content.
+UNUSABLE_ANSWER = "the model's answer did not match the edit format"
 
 PATCH_SYSTEM_PROMPT = """
 You are the Developer agent in a defensive code-security workflow.
@@ -37,8 +43,7 @@ def build_patch_prompt(
     finding_text = "\n".join(
         (
             f"- {item.id}: {item.rule_id} {item.title} at "
-            f"{item.file_path}:{item.line}; remediation={item.remediation}; "
-            f"retrieved_advisory_context={item.rag_context[:2]}"
+            f"{item.file_path}:{item.line}; remediation={item.remediation}"
         )
         for item in findings[:MAX_PROMPT_FINDINGS]
     )
@@ -62,6 +67,22 @@ def build_patch_prompt(
         f"{review_section}"
         f"{sources}"
     )
+
+
+def parse_edits(parsed: object) -> EditProposal:
+    """Validate a model's structured answer.
+
+    An unusable answer is a rejected patch, not a missing one: the model may well get it
+    right on the repair attempt, while a model that proposes no edits has decided.
+    """
+    if isinstance(parsed, EditProposal):
+        return parsed
+    try:
+        if isinstance(parsed, str):
+            return EditProposal.model_validate_json(parsed)
+        return EditProposal.model_validate(parsed)
+    except ValidationError as exc:
+        raise PatchRejectedError(UNUSABLE_ANSWER) from exc
 
 
 def to_patch_proposal(response: EditProposal) -> PatchProposal | None:
