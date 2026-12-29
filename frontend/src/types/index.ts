@@ -41,6 +41,12 @@ export interface RepositorySnapshot {
   summary: string
 }
 
+export interface FixGuide {
+  id: string
+  title: string
+  sources: string[]
+}
+
 export interface Finding {
   id: string
   source: string
@@ -62,6 +68,8 @@ export interface Finding {
   fixed_versions: string[]
   /** Advisories retrieved from the vector store as prompt context, never as a verdict. */
   rag_context?: string[]
+  /** Fix guides found for this finding; the prompt has room for four across all findings. */
+  guides?: FixGuide[]
 }
 
 export interface FileEdit {
