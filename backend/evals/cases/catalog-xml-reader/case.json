@@ -1,0 +1,23 @@
+{
+  "id": "catalog-xml-reader",
+  "title": "XML item list import",
+  "cwe": "CWE-611",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B314",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B405"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "The XML parser call is only part of the boundary because a later XInclude pass reads local documents."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "schedule-yaml-import",
+  "title": "Schedule document import",
+  "cwe": "CWE-502",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B506",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "The schedule schema must survive loader replacement while object constructors cannot execute before schema validation."
+}

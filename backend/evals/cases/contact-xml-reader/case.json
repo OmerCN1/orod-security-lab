@@ -1,0 +1,25 @@
+{
+  "id": "contact-xml-reader",
+  "title": "XML item list import",
+  "cwe": "CWE-611",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B318",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B408",
+    "B406",
+    "B317"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "DOM parsing inherits external entity settings from its SAX parser, so replacing a parser call alone does not define a safe policy."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "shared-preview-file",
+  "title": "Shared report preview storage",
+  "cwe": "CWE-377",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B108",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Changing the temporary directory leaves a predictable file vulnerable to links, requiring atomic private file creation."
+}
