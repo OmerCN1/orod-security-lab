@@ -19,8 +19,8 @@ vulnerable, OROD builds the diff, validation decides whether a patch is acceptab
 person decides whether it is published. The model only writes code edits.
 
 With a local model (`qwen2.5-coder:14b`), OROD fixes **14 of the 17 basic cases** in its own
-test corpus, with no regressions, and **2 of the 12 hard cases**, which need knowledge of a
-library. Without its fix guides the numbers are 15 and 0. See [Evaluation](#evaluation).
+test corpus, with no regressions, and **6 of the 27 hard cases**, which need knowledge of a
+library. Without its fix guides the numbers are 15 and 1. See [Evaluation](#evaluation).
 
 ## Contents
 
@@ -53,7 +53,7 @@ library. Without its fix guides the numbers are 15 and 0. See [Evaluation](#eval
   takes over. If nothing answers, the findings are kept and one click tries again.
 - **A person decides.** The graph pauses before publishing. Approval is refused for a patch
   that did not pass validation, once in the API and again in the graph.
-- **It is measured.** 33 controlled cases go through the real pipeline, and CI fails if the
+- **It is measured.** 48 controlled cases go through the real pipeline, and CI fails if the
   deterministic result gets worse.
 
 ## How a run works
@@ -126,7 +126,8 @@ Retrieval has two separate jobs.
 
 **Fix guides, for the model.** OROD ships 58 short guides, each about one situation: a sort
 column that cannot be a bound parameter, a password hash, a shell pipeline. For each finding it
-will patch, OROD takes the guides written for the scanner's rule and lets the run's model pick
+will patch, OROD takes the guides written for the scanner's rule, leaves
+out those for a library the repository neither declares nor imports, and lets the run's model pick
 the one that fits the flagged function, or none. That guide goes into the patch prompt and is
 shown with the finding in the dashboard. When picking fails, the plain rule lookup is used and
 the run says so.
@@ -356,7 +357,7 @@ to the event stream or replay a finished run. More detail is in
 
 ## Evaluation
 
-OROD is measured against a controlled corpus of 33 small repositories. Each has a known
+OROD is measured against a controlled corpus of 48 small repositories. Each has a known
 vulnerability (or none), an expected finding and an expected outcome, and goes through the
 real agent pipeline.
 
@@ -364,14 +365,13 @@ real agent pipeline.
 
 | Model | Detection F1 | Recall | Precision | Auto-fix rate | Hard cases | Validated but unsafe | Patch validity | Policy | Regressions | Median run | Tokens | Cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `deterministic-baseline` | 1.00 | 100% | 100% | 7% (2/29) | 0/12 | 0 | 13% | 2/2 | 0 | 0.7s | 0 | $0.00 |
-| `qwen2.5-coder:14b (guides: off)` | 1.00 | 100% | 100% | 52% (15/29) | 0/12 | 2 | 90% | 2/2 | 0 | 15.5s | 33,930 | $0.00 |
-| `qwen2.5-coder:14b (guides: rule)` | 1.00 | 100% | 100% | 52% (15/29) | 1/12 | 2 | 90% | 2/2 | 0 | 13.1s | 52,056 | $0.00 |
-| `qwen2.5-coder:14b (guides: model)` | 1.00 | 100% | 100% | 55% (16/29) | 2/12 | 1 | 87% | 2/2 | 0 | 14.6s | 53,884 | $0.00 |
+| `deterministic-baseline` | 1.00 | 100% | 100% | 5% (2/44) | 0/27 | 1 | 13% | 2/2 | 0 | 0.6s | 0 | $0.00 |
+| `qwen2.5-coder:14b (guides: off)` | 1.00 | 100% | 100% | 36% (16/44) | 1/27 | 5 | 84% | 2/2 | 0 | 15.3s | 53,089 | $0.00 |
+| `qwen2.5-coder:14b (guides: model)` | 1.00 | 100% | 100% | 45% (20/44) | 6/27 | 4 | 84% | 2/2 | 0 | 16.3s | 78,440 | $0.00 |
 
 <!-- EVAL_TABLE_END -->
 
-- **Auto-fix rate** counts the 29 cases that expect a validated patch: 17 basic, 12 hard.
+- **Auto-fix rate** counts the 44 cases that expect a validated patch: 17 basic, 27 hard.
 - **Hard cases** need more than the flagged line: a sort column that cannot be a bound
   parameter, a password hash, a TLS context. A hidden attack test decides them.
 - **Validated but unsafe** counts patches that passed OROD's own checks although the attack
@@ -382,22 +382,23 @@ real agent pipeline.
 - The **`deterministic-baseline`** row shows what OROD fixes with no model. Subtract it from
   a model row to see what the model adds.
 
-The three model rows differ only in the [fix guides](#where-rag-fits) in the prompt: none, the
-ones the scanner rule finds, or the one the model picks, which is the default.
+The two model rows differ only in the [fix guides](#where-rag-fits) in the prompt: none, or
+the one the model picks, which is the default.
 
-**The guides help a little.** With them the model solves two hard cases instead of none (safe
-tar extraction and a TLS context that verifies its peer), and one unsafe patch passes instead
-of two. It also loses one basic case, so the total moves from 15 to 16 of 29 for about 60%
-more tokens. The run was repeated with identical outcomes, but one case more is not proof that
-guides help in general.
+**The guides help.** With them the model fixes 20 of the 44 cases instead of 16: six hard cases
+instead of one, for one basic case less, and for about 50% more tokens. The hard cases were written
+in two sets. The second set, 15 cases by an author who saw neither the guides nor OROD, shows
+the same effect as the first (1 to 4 of 15, after 0 to 2 of 12). It is still a small corpus.
 
-The remaining failures are mostly no longer about knowledge. Given the right guide, the model
-often copies its idea and then breaks the edit: it calls a helper it never defined, forgets an
-import, or quotes the file inexactly. Validation refuses those patches.
+**What still fails is mostly the edit, not the knowledge.** The model calls a function it did
+not import, or quotes the file inexactly. In the runs that were traced it answered the refusal
+with the same edit again. A third attempt, tried on all cases, fixed nothing, so the limit
+stays at two.
 
-**One unsafe patch still passed**: an HTML mail template whose file extension the new escaping
-setting does not cover. A passed validation means that nothing broke and the scanner is quiet.
-It does not prove that the hole is closed, which is why a person decides.
+**A few unsafe patches still pass**, four with guides and five without. Examples are a template
+that marks one field as `safe`, and MD5 for passwords marked `usedforsecurity=False`. A passed
+validation means that nothing broke and the scanner is quiet. It does not prove that the hole is
+closed, which is why a person decides.
 
 #### Is the right guide found?
 
@@ -534,6 +535,7 @@ the most important ones; [`.env.example`](.env.example) has more.
 | `OROD_OLLAMA_NUM_CTX` | `16384` | Context window requested from Ollama, in tokens |
 | `OROD_OLLAMA_MAX_OUTPUT_TOKENS` | `2048` | Longest answer accepted from an Ollama model |
 | `OROD_GUIDE_RETRIEVAL` | `model` | How a fix guide is found: `off`, `rule` or `model` |
+| `OROD_MAX_PATCH_ATTEMPTS` | `2` | Patches written for one run, the first and its repairs |
 | `OROD_LLM_TIMEOUT_SECONDS` | `180` | Time limit for one model call |
 | `OROD_FALLBACK_MODEL` | *(empty)* | Model asked when the first one does not answer |
 | `OROD_ANTHROPIC_API_KEY` | *(empty)* | Needed for `claude-*` models |
@@ -635,6 +637,8 @@ docs/               architecture, API, evaluation, threat model, decisions
 - One prompt carries at most ten findings.
 - Validation can accept a patch that silences the scanner without closing the hole. Read the
   patch before you approve it, above all for cryptography, TLS and passwords.
+- The built-in rewrite for a partial executable path (B607) looks the program up in the caller's
+  `PATH`. It silences the scanner, but a changed `PATH` still decides what runs.
 - Suppression comments in a repository (`# nosec`, `# nosemgrep`) are respected, so a
   repository can hide a finding from Bandit and Semgrep.
 - The dashboard gets its API token from the Vite dev server. A production build needs its

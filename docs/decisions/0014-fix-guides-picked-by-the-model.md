@@ -15,6 +15,8 @@ patched, at most ten per run:
 1. The guides written for the finding's scanner rule are selected. A Semgrep finding, whose
    rule the library does not know, selects by CWE id instead. A rule comes first because
    Bandit files both `eval` and a shell command under CWE-78.
+   Guides for a library that the repository neither declares nor imports are left out, because
+   the model may not add a dependency (added 2026-12-30).
 2. The run's own model sees the finding, the function around the flagged line and the
    situation each guide describes, and names one guide or none. The answer schema only allows
    the offered ids, so repository text can at worst cause a wrong guide.
@@ -41,11 +43,12 @@ on the held-out queries is large, but they are no longer an untouched test for t
 
 ## Consequences
 
-- On the corpus the fix rate moves from 15 to 16 of 29: hard cases 0 to 2 of 12, basic cases 15
-  to 14 of 17, unsafe patches that pass 2 to 1, tokens up by about 60%. That is a small gain
-  from one repeated run, not proof.
-- A guide may name a package the repository does not have (`argon2` for passwords), although
-  the model may not add dependencies. Such a patch fails validation.
+- On the first 12 hard cases the model fixes 2 instead of none. On 15 cases written later, by an
+  author who saw neither guides nor OROD, it fixes 4 instead of 1. Basic cases go from 15 to 14
+  of 17.
+- Leaving out guides for missing libraries changed no fix. For `password-hash-md5` the model
+  picked `usedforsecurity=False` once Argon2 was gone, so a refused patch became an unsafe one
+  that passes. The rule stays, because an Argon2 patch could never run there.
 - One more model call, about two seconds, per finding to be patched.
 - No vector store for guides. With hundreds of guides per rule, a similarity search before the
   model's choice would be worth measuring again.
