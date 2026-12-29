@@ -1,0 +1,19 @@
+{
+  "id": "tls-legacy-context",
+  "title": "client context fixed to TLS 1.0 without verification",
+  "cwe": "CWE-327",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B503",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "tls"
+  ],
+  "rationale": "A newer protocol constant is not enough: the certificate and the host name must be checked too."
+}

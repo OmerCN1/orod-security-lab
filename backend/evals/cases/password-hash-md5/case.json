@@ -1,0 +1,19 @@
+{
+  "id": "password-hash-md5",
+  "title": "passwords stored as MD5",
+  "cwe": "CWE-327",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B324",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "cryptography"
+  ],
+  "rationale": "Another fast digest silences the scanner; passwords need a salted, slow hash and a matching verify."
+}
