@@ -1,0 +1,19 @@
+MAX_LABEL = 200
+
+
+def format_label(label):
+    if len(label) > MAX_LABEL:
+        raise ValueError("Label too long")
+    return label
+
+
+def format_batch(labels):
+    return [format_label(label) for label in labels]
+
+
+def manifest(labels):
+    return "\n".join(format_batch(labels))
+
+
+def label_limit():
+    return MAX_LABEL

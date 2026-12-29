@@ -1,0 +1,21 @@
+{
+  "id": "banner-publisher-command",
+  "title": "Banner publication command",
+  "cwe": "CWE-78",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B605",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioural",
+    "second-set"
+  ],
+  "rationale": "Banner publication must preserve newline and destination semantics while removing message expansion by the shell."
+}
