@@ -22,20 +22,27 @@ def git_commit(repo_root: Path) -> str:
     git = shutil.which("git")
     if git is None:
         return ""
-    try:
+
+    def ask(*arguments: str) -> str:
         # Fixed argv, absolute executable, no interpolated input - the same contract the
         # runtime command adapter enforces.
         result = subprocess.run(  # noqa: S603
-            [git, "rev-parse", "--short", "HEAD"],
+            [git, *arguments],
             cwd=repo_root,
             capture_output=True,
             text=True,
             timeout=10,
-            check=False,
+            check=True,
         )
+        return result.stdout.strip()
+
+    try:
+        commit = ask("rev-parse", "--short", "HEAD")
+        # Keeps a report from being credited to a commit it was not run on. New files count:
+        # an uncommitted case changes the result as much as an edited one.
+        return f"{commit}-dirty" if ask("status", "--porcelain", "--", "backend") else commit
     except (OSError, subprocess.SubprocessError):
         return ""
-    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def _percent(value: float) -> str:
