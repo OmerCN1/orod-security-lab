@@ -17,6 +17,14 @@ from orod.domain.models import DependencyUpgrade, Finding, FindingSource
 
 PYPROJECT = "pyproject.toml"
 
+# Packages with a fix guide whose import name is not their own.
+IMPORT_NAMES = {
+    "argon2-cffi": "argon2",
+    "psycopg-binary": "psycopg",
+    "pyyaml": "yaml",
+    "ruamel-yaml": "ruamel",
+}
+
 # The version group matches the one dependency discovery uses, so a pin is rewritten
 # only when its text is exactly the version OSV was asked about.
 _REQUIREMENT_PIN = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s*==\s*([^\s;]+)")
@@ -26,6 +34,12 @@ _PYPROJECT_PIN = re.compile(r"""(["'])\s*([A-Za-z0-9_.-]+)\s*==\s*([^\s;"']+)"""
 def normalize_name(name: str) -> str:
     """PEP 503 normalisation: ``PyYAML``, ``pyyaml`` and ``py_yaml`` differ only in spelling."""
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def import_name(distribution: str) -> str:
+    """What a package is imported as: usually its own name, with a few known exceptions."""
+    name = normalize_name(distribution)
+    return IMPORT_NAMES.get(name, name.replace("-", "_"))
 
 
 def is_requirements_file(name: str) -> bool:

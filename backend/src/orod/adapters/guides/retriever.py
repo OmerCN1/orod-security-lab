@@ -1,8 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
-from orod.adapters.guides.ranking import by_library, describe_finding, describe_guide, guides_for
+from orod.adapters.guides.ranking import (
+    by_library,
+    describe_finding,
+    describe_guide,
+    guides_for,
+    usable_guides,
+)
 from orod.domain.errors import ModelError, PatchRejectedError
 from orod.domain.guides import FixGuide, GuideSearch
 from orod.domain.models import Finding
@@ -24,9 +30,17 @@ class FixGuideRetriever:
         self._guides = list(guides)
 
     async def find(
-        self, finding: Finding, source: str, limit: int, chooser: GuideChooser | None = None
+        self,
+        finding: Finding,
+        source: str,
+        limit: int,
+        chooser: GuideChooser | None = None,
+        available: Collection[str] | None = None,
     ) -> GuideSearch:
-        candidates = by_library(guides_for(finding, self._guides), source)[:MAX_CANDIDATES]
+        guides = guides_for(finding, self._guides)
+        if available is not None:
+            guides = usable_guides(guides, available)
+        candidates = by_library(guides, source)[:MAX_CANDIDATES]
         if chooser is None or not candidates:
             return GuideSearch(guides=candidates[:limit])
         options = {guide.id: describe_guide(guide) for guide in candidates}

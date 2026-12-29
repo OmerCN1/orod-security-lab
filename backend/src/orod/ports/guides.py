@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Protocol
 
 from orod.domain.guides import GuideSearch
@@ -14,7 +15,16 @@ class GuideChooser(Protocol):
 
 class GuideRetriever(Protocol):
     async def find(
-        self, finding: Finding, source: str, limit: int, chooser: GuideChooser | None = None
+        self,
+        finding: Finding,
+        source: str,
+        limit: int,
+        chooser: GuideChooser | None = None,
+        available: Collection[str] | None = None,
     ) -> GuideSearch:
-        """Guides for ``finding``, given the content of the flagged file."""
+        """Guides for ``finding``, given the content of the flagged file.
+
+        ``available`` holds the import names the repository can use. With it, a guide for
+        any other library is left out.
+        """
         ...

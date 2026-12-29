@@ -11,7 +11,13 @@ from orod.adapters.repository.git import GitRepositoryAdapter
 from orod.config import Settings
 from orod.domain.events import EventLevel, EventType
 from orod.domain.guides import FixGuide, GuideSearch
-from orod.domain.models import Finding, FindingSource, RepositorySnapshot, Severity
+from orod.domain.models import (
+    FileEntry,
+    Finding,
+    FindingSource,
+    RepositorySnapshot,
+    Severity,
+)
 from tests.graph_harness import GOOD, GraphRun, ScriptedModels
 
 SNAPSHOT = RepositorySnapshot(repository_url="demo://fake", workspace_path="workspaces/fake")
@@ -97,8 +103,14 @@ class FakeGuides:
         self.choosers: list[object] = []
 
     async def find(
-        self, item: Finding, source: str, limit: int, chooser: object = None
+        self,
+        item: Finding,
+        source: str,
+        limit: int,
+        chooser: object = None,
+        available: object = None,
     ) -> GuideSearch:
+        self.available = available
         self.asked.append((item.rule_id, source))
         self.choosers.append(chooser)
         if isinstance(self.outcome, Exception):
@@ -185,3 +197,34 @@ async def test_the_guide_search_sees_every_flagged_file_whole(tmp_path: Path) ->
         item for item in await run.events("security", EventType.RUN) if "guides" in item.payload
     ]
     assert event.level == EventLevel.WARNING
+
+
+async def test_libraries_come_from_manifests_and_from_every_file(tmp_path: Path) -> None:
+    root = tmp_path / "workspaces" / "run"
+    root.mkdir(parents=True)
+    (root / "app.py").write_text("import hashlib\n")
+    (root / "other.py").write_text("from defusedxml import ElementTree\n")
+    (root / "broken.py").write_text("def (:\n")
+    (root / "requirements.txt").write_text("argon2-cffi==23.1.0\nPyYAML>=6\n")
+    settings = Settings(workspace_root=tmp_path / "workspaces")
+    real = GitRepositoryAdapter(settings, SafeCommandRunner({"git"}, settings.workspace_root))
+    guides = FakeGuides(GuideSearch())
+    run = GraphRun(tmp_path, ScriptedModels(main=[None]), guides=guides)
+    names = ["app.py", "other.py", "broken.py", "gone.py"]
+    snapshot = RepositorySnapshot(
+        repository_url="demo://fake",
+        workspace_path=str(root),
+        trusted=True,
+        files=[FileEntry(path=name, size=1, language="python") for name in names],
+    )
+    snapshot.dependencies = await real.discover_dependencies(snapshot)
+
+    async def prepare(*_: object) -> RepositorySnapshot:
+        return snapshot
+
+    run.repository.prepare = prepare  # type: ignore[method-assign]
+    run.repository.read_files = real.read_files  # type: ignore[method-assign]
+
+    await run.start()
+
+    assert guides.available == {"argon2", "yaml", "hashlib", "defusedxml"}

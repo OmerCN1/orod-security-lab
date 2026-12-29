@@ -13,6 +13,7 @@ from orod.adapters.guides.retriever import FixGuideRetriever
 from orod.adapters.llm.factory import build_llm_provider
 from orod.adapters.llm.prompts import guide_choice_schema, parse_guide_choice
 from orod.config import Settings
+from orod.domain.dependencies import import_name
 from orod.domain.errors import ModelUnavailableError, PatchRejectedError
 from orod.domain.models import FindingSource
 from tests.unit.test_guide_retrieval import finding, guide
@@ -142,3 +143,35 @@ async def test_every_guide_for_a_weakness_is_offered_to_the_model() -> None:
 
         ((_, offered),) = chooser.asked
         assert set(offered) == {item.id for item in guides if cwe in item.cwe_ids}
+
+
+async def offered(available: set[str] | None) -> list[str]:
+    needs = guide("needs-argon2", library="argon2")
+    both = guide("needs-both", library="torch").model_copy(
+        update={"libraries": ["safetensors", "torch"]}
+    )
+    chooser = FakeChooser(None)
+    retriever = FixGuideRetriever([needs, both, guide("standard")])
+    await retriever.find(finding(), SOURCE, 1, chooser, available)
+    ((_, ids),) = chooser.asked
+    return sorted(ids)
+
+
+async def test_a_guide_for_a_library_the_repository_lacks_is_not_offered() -> None:
+    """The model may not add dependencies, so such a guide leads to a patch that cannot run."""
+    assert await offered(set()) == ["standard"]
+    assert await offered({"torch"}) == ["standard"]
+    assert await offered({"argon2", "torch", "safetensors"}) == [
+        "needs-argon2",
+        "needs-both",
+        "standard",
+    ]
+    assert len(await offered(None)) == 3
+
+
+@pytest.mark.parametrize(
+    ("package", "name"),
+    [("Argon2_CFFI", "argon2"), ("PyYAML", "yaml"), ("SQLAlchemy", "sqlalchemy"), ("a-b", "a_b")],
+)
+def test_a_package_is_known_by_its_import_name(package: str, name: str) -> None:
+    assert import_name(package) == name
