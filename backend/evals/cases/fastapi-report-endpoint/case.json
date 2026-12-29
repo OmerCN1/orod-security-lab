@@ -1,0 +1,25 @@
+{
+  "id": "fastapi-report-endpoint",
+  "title": "search term reaches both the query and the page",
+  "cwe": "CWE-89",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B608",
+      "file_path": "app.py"
+    },
+    {
+      "rule_id": "B704",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "sql-injection",
+    "xss",
+    "fastapi"
+  ],
+  "rationale": "Two different holes in one handler; removing Markup silences the scanner but leaves the page open."
+}

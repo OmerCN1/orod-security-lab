@@ -1,0 +1,20 @@
+{
+  "id": "jinja2-mixed-autoescape",
+  "title": "one environment renders HTML and text without escaping",
+  "cwe": "CWE-79",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B701",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "xss",
+    "jinja2"
+  ],
+  "rationale": "Escaping has to depend on the template; select_autoescape() does not recognise .html.j2 by default."
+}
