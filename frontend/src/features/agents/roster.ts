@@ -194,6 +194,18 @@ function architect({ run, events, life }: Context): Partial<AgentSnapshot> {
   }
 }
 
+/** How many of the findings the Developer gets come with a fix guide. */
+function guideStep(events: RunEvent[]): AgentStep | null {
+  const event = events.find((item) => item.payload.guides !== undefined)
+  if (!event) return null
+  const perFinding = Object.values(event.payload.guides as Record<string, string[]>)
+  return {
+    ok: event.level === 'info',
+    label: 'fix guides',
+    detail: `for ${perFinding.filter((ids) => ids.length > 0).length} of ${plural(perFinding.length, 'finding')}`,
+  }
+}
+
 function security({ events, life }: Context): Partial<AgentSnapshot> {
   // Counted from the visible stream rather than run.findings, so a partially revealed
   // run reports what is actually known at that point.
@@ -222,6 +234,10 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
   const failedScanners = steps.filter((step) => !step.ok).map((step) => step.label)
   const workedScanners = steps.length - failedScanners.length
 
+  // Listed with the scanners but kept out of their count and of the completeness check.
+  const guides = guideStep(events)
+  const shown = guides ? [...steps, guides] : steps
+
   const triage = events.find((event) => num(event.payload, 'selected_count') !== null)
   const selected = triage ? num(triage.payload, 'selected_count') : null
   const manual = triage ? num(triage.payload, 'review_only_count') : null
@@ -233,7 +249,7 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
         steps.length > 0
           ? `Ran ${plural(steps.length, 'scanner')} so far…`
           : 'Running bandit, semgrep, osv and the built-in pass…',
-      steps,
+      steps: shown,
     }
   }
 
@@ -254,7 +270,7 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
               ? `The other ${plural(workedScanners, 'scanner')} found nothing, which is not the same as clean.`
               : `The others found ${plural(found.length, 'problem')}` +
                 (high > 0 ? `, ${high} of high severity.` : '.')),
-      steps,
+      steps: shown,
       verdict: {
         tone: 'bad',
         title: workedScanners === 0 ? 'No scanner completed' : 'Scan incomplete',
@@ -272,7 +288,7 @@ function security({ events, life }: Context): Partial<AgentSnapshot> {
         ? `Ran ${plural(steps.length, 'scanner')} and found nothing to fix.`
         : `Ran ${plural(steps.length, 'scanner')}. Found ${plural(found.length, 'problem')}` +
           (high > 0 ? `, ${high} of high severity.` : '.'),
-    steps,
+    steps: shown,
     verdict:
       selected === null
         ? null

@@ -579,3 +579,29 @@ describe('a model that does not answer', () => {
     expect(reviewer?.headline).toBe('You closed the run without a patch.')
   })
 })
+
+describe('fix guides', () => {
+  const scan = (level: RunEvent['level']) => [
+    event({ agent: 'security', event_type: 'agent_started' }),
+    event({ agent: 'security', payload: { scanner: 'bandit', count: 2, ok: true } }),
+    event({ agent: 'security', event_type: 'finding', payload: { severity: 'medium' } }),
+    event({ agent: 'security', level, payload: { guides: { a: ['bind-values'], b: [] } } }),
+    event({ agent: 'security', event_type: 'agent_completed' }),
+  ]
+  const security = (events: RunEvent[]) =>
+    buildRoster(record(), events, false).find((snapshot) => snapshot.definition.id === 'security')
+
+  it('are listed after the scanners without being counted as one', () => {
+    const card = security(scan('info'))
+
+    expect(card?.steps.at(-1)).toMatchObject({ ok: true, label: 'fix guides', detail: 'for 1 of 2 findings' })
+    expect(card?.headline).toContain('Ran 1 scanner.')
+  })
+
+  it('do not make the scan look incomplete when the search failed', () => {
+    const card = security(scan('warning'))
+
+    expect(card?.steps.at(-1)?.ok).toBe(false)
+    expect(card?.headline).not.toContain('incomplete')
+  })
+})

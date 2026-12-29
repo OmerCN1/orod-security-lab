@@ -12,10 +12,12 @@ export function FindingCard({ finding }: { finding: Finding }) {
   const longMessage = message !== null && message.length > 180
   const lines = sourceLines(finding)
   const retrieved = finding.rag_context ?? []
+  const guides = finding.guides ?? []
   const hasMore =
     longMessage ||
     finding.remediation !== null ||
     finding.references.length > 0 ||
+    guides.length > 0 ||
     retrieved.length > 0
 
   return (
@@ -80,6 +82,22 @@ export function FindingCard({ finding }: { finding: Finding }) {
                 <div>
                   <dt>How to fix it</dt>
                   <dd>{finding.remediation}</dd>
+                </div>
+              )}
+              {guides.length > 0 && (
+                <div>
+                  <dt>Matching fix guide</dt>
+                  <dd>
+                    <ul>
+                      {guides.map((guide) => (
+                        <li key={guide.id}>
+                          <a className="link" href={guide.sources[0]} target="_blank" rel="noreferrer">
+                            {guide.title}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
                 </div>
               )}
               {retrieved.length > 0 && (
