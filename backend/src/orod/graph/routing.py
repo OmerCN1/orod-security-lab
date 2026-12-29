@@ -34,18 +34,16 @@ def after_developer(state: TeamState) -> Literal["validate", "review"]:
     return "review" if state.get("model_error") else "validate"
 
 
-def after_validation(state: TeamState) -> Literal["developer", "review"]:
+def after_validation(state: TeamState, max_attempts: int) -> Literal["developer", "review"]:
     """Route to the automatic repair loop, or hand the outcome to the review node.
 
-    The two-attempt repair budget is unchanged; what used to be a direct jump to
-    ``publish``/``complete`` now always passes through ``review``, which is where the
-    approve/reject decision is made - by a human when one is required, and automatically
-    when the run is headless.
+    The approve/reject decision is always made in ``review`` - by a human when one is
+    required, and automatically when the run is headless.
     """
     patch = state.get("patch")
     validation = state.get("validation") or {}
     if patch is None:
-        if state.get("errors") and int(state.get("attempt", 0)) < 2:
+        if state.get("errors") and int(state.get("attempt", 0)) < max_attempts:
             return "developer"
         return "review"
     if validation.get("passed"):
@@ -53,7 +51,7 @@ def after_validation(state: TeamState) -> Literal["developer", "review"]:
     if state.get("trusted") is False:
         # Without consent validation refuses every patch; another attempt cannot help.
         return "review"
-    if int(state.get("attempt", 0)) < 2:
+    if int(state.get("attempt", 0)) < max_attempts:
         return "developer"
     return "review"
 

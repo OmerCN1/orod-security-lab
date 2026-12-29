@@ -207,8 +207,9 @@ async def test_a_dependency_change_is_rechecked_against_osv(tmp_path: Path) -> N
         tmp_path, dependencies_after=[UPGRADED], scanner_swaps_rule=False
     )
 
-    # Initial scan, then one post-patch query per repair attempt.
-    assert advisories.queries == [[PINNED], [UPGRADED], [UPGRADED]]
+    # Initial scan, then one post-patch query per attempt.
+    attempts = Settings().max_patch_attempts
+    assert advisories.queries == [[PINNED], *[[UPGRADED]] * attempts]
     assert record.validation is not None
     assert record.validation.passed is False
     assert "GHSA-new in requirements.txt" in record.validation.summary

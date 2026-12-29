@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # How fix guides are found for the prompt: "off", by the scanner rule alone ("rule"), or
     # by rule and then by the run's own model, which picks the fitting one ("model").
     guide_retrieval: GuideMode = "model"
+    # Patches written for one run before a person has to look: the first and its repairs. A
+    # third one solved nothing on the corpus: the local model repeated its second answer.
+    max_patch_attempts: int = Field(default=2, ge=1, le=5)
     use_llm: bool = True
     # When true the graph pauses before publishing and waits for a human decision.
     # Headless callers (test suite, evaluation harness) turn this off explicitly.

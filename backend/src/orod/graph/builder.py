@@ -1040,7 +1040,11 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
     graph.add_edge("architect", "security")
     graph.add_conditional_edges("security", after_security)
     graph.add_conditional_edges("developer", after_developer)
-    graph.add_conditional_edges("validate", after_validation)
+    graph.add_conditional_edges(
+        "validate",
+        lambda state: after_validation(state, services.settings.max_patch_attempts),
+        ["developer", "review"],
+    )
     graph.add_conditional_edges("review", after_review)
     graph.add_edge("publish", "complete")
     graph.add_edge("complete", END)

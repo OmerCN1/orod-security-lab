@@ -150,6 +150,7 @@ class GraphRun:
         *,
         approval: bool = False,
         guides: Any = None,
+        attempts: int = 3,
     ) -> None:
         self.store = SQLiteRunStore(tmp_path / "orod.sqlite3")
         self.repository = FakeRepository(tmp_path)
@@ -159,6 +160,7 @@ class GraphRun:
                 require_human_approval=approval,
                 enable_github_publish=False,
                 llm_retry_delay_seconds=0,
+                max_patch_attempts=attempts,
             ),
             store=self.store,  # type: ignore[arg-type]
             repository=self.repository,  # type: ignore[arg-type]
