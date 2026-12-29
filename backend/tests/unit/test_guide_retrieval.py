@@ -228,3 +228,15 @@ async def test_libraries_come_from_manifests_and_from_every_file(tmp_path: Path)
     await run.start()
 
     assert guides.available == {"argon2", "yaml", "hashlib", "defusedxml"}
+
+
+@pytest.mark.parametrize("limit", [1, 5])
+async def test_the_configured_number_of_attempts_is_used(tmp_path: Path, limit: int) -> None:
+    models = ScriptedModels(main=[GOOD] * 6)
+    run = GraphRun(tmp_path, models, attempts=limit)
+    run.repository.validation_failures = 6
+
+    record = await run.start()
+
+    assert record.validation is not None and not record.validation.passed
+    assert len(models.calls) == limit

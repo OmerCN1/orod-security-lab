@@ -33,24 +33,15 @@ def test_security_skips_patch_flow_without_actionable_findings() -> None:
 
 
 def test_validation_keeps_the_repair_budget_then_hands_off_to_review() -> None:
-    assert after_validation({"patch": None}) == "review"
-    assert after_validation({"patch": None, "errors": ["bad diff"], "attempt": 1}) == "developer"
-    assert (
-        after_validation({"patch": {"unified_diff": "x"}, "validation": {"passed": True}})
-        == "review"
-    )
-    assert (
-        after_validation(
-            {"patch": {"unified_diff": "x"}, "validation": {"passed": False}, "attempt": 1}
-        )
-        == "developer"
-    )
-    assert (
-        after_validation(
-            {"patch": {"unified_diff": "x"}, "validation": {"passed": False}, "attempt": 2}
-        )
-        == "review"
-    )
+    refused = {"patch": {"unified_diff": "x"}, "validation": {"passed": False}}
+    unusable = {"patch": None, "errors": ["bad diff"]}
+
+    assert after_validation({"patch": None}, 3) == "review"
+    assert after_validation({**refused, "validation": {"passed": True}}, 3) == "review"
+    for state in (refused, unusable):
+        routes = [after_validation({**state, "attempt": n}, 3) for n in (1, 2, 3)]  # type: ignore[typeddict-item]
+        assert routes == ["developer", "developer", "review"]
+        assert after_validation({**state, "attempt": 1}, 1) == "review"  # type: ignore[typeddict-item]
 
 
 def test_an_untrusted_run_does_not_spend_a_repair_attempt() -> None:
@@ -61,8 +52,8 @@ def test_an_untrusted_run_does_not_spend_a_repair_attempt() -> None:
         "validation": {"passed": False},
         "attempt": 1,
     }
-    assert after_validation(state) == "review"  # type: ignore[arg-type]
-    assert after_validation({**state, "trusted": True}) == "developer"  # type: ignore[arg-type]
+    assert after_validation(state, 3) == "review"  # type: ignore[arg-type]
+    assert after_validation({**state, "trusted": True}, 3) == "developer"  # type: ignore[arg-type]
 
 
 def test_review_applies_the_decision() -> None:
