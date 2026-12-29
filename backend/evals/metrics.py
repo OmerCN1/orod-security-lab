@@ -103,6 +103,11 @@ class CaseResult(BaseModel):
     validation_summary: str = ""
     residual_target_findings: list[str] = Field(default_factory=list)
     new_high_findings: int = 0
+    # Whether the hidden attack test fails against the final workspace. None when the case
+    # has none, or when it could not run (then ``attack_error`` says why).
+    attack_blocked: bool | None = None
+    attack_error: str | None = None
+    attack_failures: list[str] = Field(default_factory=list)
 
     outcome_met: bool = False
     outcome_detail: str = ""
@@ -134,6 +139,14 @@ def score_outcome(case: EvalCase, result: CaseResult) -> tuple[bool, str]:
                 "post-patch rescan still reports "
                 + ", ".join(sorted(result.residual_target_findings))
             )
+        if result.attack_blocked is False:
+            return False, (
+                "the patch passed validation but is not safe: " + ", ".join(result.attack_failures)
+            )
+        if result.attack_error is not None or (
+            case.tier == "hard" and result.attack_blocked is None
+        ):
+            return False, f"attack test could not run: {result.attack_error or 'no result'}"
         return True, "validated patch resolved the finding"
 
     if case.expected_outcome == "manual_review":
@@ -173,6 +186,10 @@ class SuiteAggregate(BaseModel):
     fix_cases: int = 0
     fix_successes: int = 0
     fix_rate: float = 0.0
+    hard_fix_cases: int = 0
+    hard_fix_successes: int = 0
+    # Patches the pipeline accepted although the hidden attack test fails.
+    cosmetic_fixes: int = 0
 
     patch_attempted_cases: int = 0
     patch_applied_cases: int = 0
@@ -226,6 +243,12 @@ def aggregate(cases: list[EvalCase], results: list[CaseResult]) -> SuiteAggregat
         if case.expected_outcome == "fix":
             totals.fix_cases += 1
             totals.fix_successes += int(result.outcome_met)
+            if case.tier == "hard":
+                totals.hard_fix_cases += 1
+                totals.hard_fix_successes += int(result.outcome_met)
+            totals.cosmetic_fixes += int(
+                result.validation_passed and result.attack_blocked is False
+            )
         if case.expected_outcome == "manual_review":
             totals.policy_cases += 1
             totals.policy_successes += int(result.outcome_met)

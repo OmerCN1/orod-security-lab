@@ -12,10 +12,10 @@ README_START = "<!-- EVAL_TABLE_START -->"
 README_END = "<!-- EVAL_TABLE_END -->"
 
 COMPARISON_HEADER = (
-    "| Model | Detection F1 | Recall | Precision | Auto-fix rate | Patch validity | "
-    "Policy | Regressions | Median run | Tokens | Cost |"
+    "| Model | Detection F1 | Recall | Precision | Auto-fix rate | Hard cases | "
+    "Validated but unsafe | Patch validity | Policy | Regressions | Median run | Tokens | Cost |"
 )
-COMPARISON_DIVIDER = "|---|---|---|---|---|---|---|---|---|---|---|"
+COMPARISON_DIVIDER = "|" + "---|" * (COMPARISON_HEADER.count("|") - 1)
 
 
 def git_commit(repo_root: Path) -> str:
@@ -63,7 +63,9 @@ def _cost(value: float | None) -> str:
 
 def _comparison_row(suite: SuiteResult) -> str:
     if suite.skipped_reason:
-        return f"| `{suite.label}` | _skipped: {suite.skipped_reason}_ |" + " |" * 9
+        return f"| `{suite.label}` | _skipped: {suite.skipped_reason}_ |" + " |" * (
+            COMPARISON_HEADER.count("|") - 3
+        )
     totals = suite.totals
     return (
         f"| `{suite.label}` "
@@ -71,6 +73,8 @@ def _comparison_row(suite: SuiteResult) -> str:
         f"| {_percent(totals.recall)} "
         f"| {_percent(totals.precision)} "
         f"| {_percent(totals.fix_rate)} ({totals.fix_successes}/{totals.fix_cases}) "
+        f"| {totals.hard_fix_successes}/{totals.hard_fix_cases} "
+        f"| {totals.cosmetic_fixes} "
         f"| {_percent(totals.patch_validity_rate)} "
         f"| {totals.policy_successes}/{totals.policy_cases} "
         f"| {totals.regressions} "
@@ -136,7 +140,10 @@ def render_markdown(report: EvalReport, cases: list[EvalCase]) -> str:
         "",
         render_comparison_table(report),
         "",
-        "`Auto-fix rate` counts cases that require a validated patch. `Policy` counts cases "
+        "`Auto-fix rate` counts cases that require a validated patch. `Hard cases` is the part "
+        "of them that needs knowledge of the library; a hidden attack test decides them. "
+        "`Validated but unsafe` counts patches that passed validation without closing the hole. "
+        "`Policy` counts cases "
         "where the pipeline is expected to decline and defer to a human. `Regressions` counts "
         "cases where a patch introduced a new high or critical finding.",
         "",

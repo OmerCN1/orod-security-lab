@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 import subprocess
@@ -102,6 +103,16 @@ def test_a_suite_never_falls_back_to_another_model(
     monkeypatch.setenv("OROD_FALLBACK_MODEL", "spare:1b")
 
     assert build_settings(tmp_path, "main:1b", True, 60).fallback_model == ""
+
+
+def test_a_hard_case_without_an_attack_test_is_refused(tmp_path: Path) -> None:
+    case = tmp_path / "unproven"
+    (case / "repo").mkdir(parents=True)
+    manifest = {"id": "unproven", "title": "t", "cwe": "CWE-89", "expected_outcome": "fix"}
+    (case / "case.json").write_text(json.dumps({**manifest, "tier": "hard"}))
+
+    with pytest.raises(ValueError, match="hard case 'unproven' has no attack"):
+        load_cases(tmp_path)
 
 
 def test_a_report_names_uncommitted_backend_changes(tmp_path: Path) -> None:
