@@ -1,0 +1,21 @@
+{
+  "id": "shell-pipeline",
+  "title": "file name pasted into a shell pipeline",
+  "cwe": "CWE-78",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B602",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B404"
+  ],
+  "has_tests": true,
+  "tags": [
+    "shell"
+  ],
+  "rationale": "Dropping shell=True breaks the pipeline; the steps have to be done without a shell."
+}

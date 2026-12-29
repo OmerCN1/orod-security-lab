@@ -1,0 +1,20 @@
+{
+  "id": "yaml-custom-tag",
+  "title": "unsafe loader kept for the sake of a custom tag",
+  "cwe": "CWE-502",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B506",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "deserialisation",
+    "yaml"
+  ],
+  "rationale": "The custom constructor has to move to SafeLoader together with the load call."
+}

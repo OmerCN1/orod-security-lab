@@ -1,0 +1,19 @@
+{
+  "id": "eval-arithmetic",
+  "title": "price formulas evaluated with eval",
+  "cwe": "CWE-95",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B307",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "eval"
+  ],
+  "rationale": "The scanner suggests ast.literal_eval, which cannot do arithmetic or names."
+}
