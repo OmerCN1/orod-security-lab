@@ -44,6 +44,15 @@ async def test_a_second_repair_can_still_succeed(tmp_path: Path) -> None:
     assert "unusable" not in str(models.previous_errors[2])
 
 
+async def test_declining_after_an_unusable_answer_is_final(tmp_path: Path) -> None:
+    models = ScriptedModels(main=[PatchRejectedError("unusable"), None, GOOD])
+
+    record = await GraphRun(tmp_path, models).start()
+
+    assert record.patch is None
+    assert models.calls == ["main", "main"]
+
+
 async def test_a_declined_patch_is_not_retried(tmp_path: Path) -> None:
     models = ScriptedModels(main=[None])
 
