@@ -37,6 +37,7 @@ class FakeRepository:
         self.workspace = workspace
         self.patched = False
         self.validation_failures = 0
+        self.render_errors: list[Exception] = []
 
     async def prepare(self, *args: object) -> RepositorySnapshot:
         return RepositorySnapshot(
@@ -53,6 +54,13 @@ class FakeRepository:
         self, snapshot: object, paths: list[str], **_: object
     ) -> dict[str, str]:
         return {path: "bad\n" for path in paths}
+
+    async def render_edits(
+        self, snapshot: object, edits: object, allowed: object
+    ) -> tuple[str, list[str]]:
+        if self.render_errors:
+            raise self.render_errors.pop(0)
+        return GOOD.unified_diff, GOOD.changed_files
 
     async def apply_patch(self, snapshot: object, patch: PatchProposal) -> str:
         self.patched = True

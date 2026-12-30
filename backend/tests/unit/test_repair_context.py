@@ -1,7 +1,7 @@
 from orod.adapters.llm.prompts import build_patch_prompt
+from orod.application.repair_context import describe_previous_attempt
 from orod.domain.diffs import split_by_file
 from orod.domain.models import RepositorySnapshot
-from orod.graph.builder import describe_previous_attempt
 
 PATCH = {"unified_diff": "--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-shell=True\n+shell=False\n"}
 FAILED = {"passed": False, "summary": "Patch did not resolve selected findings: B607 in app.py"}
@@ -35,6 +35,16 @@ def test_a_rejected_proposal_passes_on_only_its_reason() -> None:
     assert describe_previous_attempt(None, {"passed": True, "summary": "ok"}, False) is None
 
 
+def test_a_repair_ends_with_the_previous_attempt() -> None:
+    snapshot = RepositorySnapshot(repository_url="demo://x", workspace_path="workspaces/x")
+
+    repair = build_patch_prompt(snapshot, [], {"app.py": "x = 1"}, "do it differently")
+    first = build_patch_prompt(snapshot, [], {"app.py": "x = 1"})
+
+    assert repair.rstrip().endswith("do it differently")
+    assert first.index("Previous attempt: none") < first.index("x = 1")
+
+
 def test_the_prompt_labels_it_as_the_previous_attempt() -> None:
     snapshot = RepositorySnapshot(repository_url="demo://x", workspace_path="workspaces/x")
 
@@ -57,7 +67,9 @@ COMBINED = (
 def test_a_repair_shows_the_model_only_the_files_it_may_edit() -> None:
     # Before: the pin change OROD made itself was shown too, the model edited
     # requirements.txt, and the whole repair was rejected as editing an unsupplied file.
-    text = describe_previous_attempt({"unified_diff": COMBINED}, FAILED, False, editable={"app.py"})
+    text = describe_previous_attempt(
+        {"unified_diff": COMBINED}, FAILED, False, sources={"app.py": ""}
+    )
 
     assert text is not None
     assert "+literal_eval(text)" in text
@@ -66,7 +78,7 @@ def test_a_repair_shows_the_model_only_the_files_it_may_edit() -> None:
 
 def test_a_dependency_only_attempt_shows_no_source_diff() -> None:
     text = describe_previous_attempt(
-        {"unified_diff": COMBINED}, FAILED, False, editable={"other.py"}
+        {"unified_diff": COMBINED}, FAILED, False, sources={"other.py": ""}
     )
 
     assert text is not None

@@ -240,6 +240,8 @@ class ValidationResult(BaseModel):
     # None when no test run was attempted; False when pytest ran but executed no tests.
     tests_ran: bool | None = None
     summary: str = ""
+    # Every problem behind a refusal, one per entry, for the model's next attempt.
+    problems: list[str] = Field(default_factory=list)
 
 
 class PullRequestResult(BaseModel):
