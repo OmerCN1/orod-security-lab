@@ -6,6 +6,12 @@ Phase 9 — Agent-centred dashboard
 
 ## Completed
 
+- Repairs as instructions (ADR 0015). A refused patch comes back to the model as a list of
+  things to do: a ready edit for a missing import, the error line of a failing test, the nearest
+  text for an inexact quote. A repeated patch is asked for once more and then refused. A quote
+  may differ in the number of blank lines. With guides, 27 of 59 cases instead of 24; on 15 new
+  cases, whose results were not seen until the code was final, 5 instead of 4. Unsafe patches that pass: 6 instead of 5.
+
 - Applying the guides (follow-up to Phase 3). Fifteen new hard cases, written blind to OROD and
   its guides, confirm the gain from the guides: 1 to 4 of 15. The two changes meant to raise it
   did not: a third patch attempt fixed none of 44 cases, so `OROD_MAX_PATCH_ATTEMPTS` exists but
@@ -321,16 +327,12 @@ Phase 9 — Agent-centred dashboard
 
 ## Next Exact Task
 
-- Make a repair differ from the attempt it repairs. Of the 20 cases refused with a guide, 7 end on
-  an unusable edit, mostly an inexact quote of the file, and 4 on an undefined name. Candidates: turn a
-  known failure into an instruction ("add an edit that imports `ast`"), show the nearest text
-  when a quote does not match, and refuse a repair identical to the last patch. Measure on new
-  cases: both hard sets have informed this decision.
 - Decide what the built-in B607 rewrite should do. It resolves the program with
-  `shutil.which`, so a changed `PATH` still decides what runs (`platform-command-search`). A
-  fixed search path closes that, but breaks programs installed elsewhere, such as Homebrew's.
-- Then Phase 4 (parallel scanners) or Phase 5 (a critic model) of
-  `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`.
+  `shutil.which`, so a changed `PATH` still decides what runs (`platform-command-search`,
+  `sorting-interpreter`). A fixed search path closes that, but breaks programs installed elsewhere, such as Homebrew's.
+- Phase 5 (a critic model) of `docs/plans/2026-12-29-rag-ve-dayaniklilik-yol-haritasi.md`: six
+  unsafe patches pass validation, one more than before repairs improved. Then Phase 4 (parallel
+  scanners) and Phase 6 (README, demo).
 - Decide whether repository suppression comments (`# nosec`, `# nosemgrep`) should be
   ignored (`bandit --ignore-nosec`, `semgrep --disable-nosem`): they let repository
   content hide findings. Measure the corpus before and after.
@@ -351,7 +353,8 @@ Phase 9 — Agent-centred dashboard
 - A Poetry project that declares a library without a lockfile and never imports it counts as not
   having it.
 - The held-out retrieval queries changed the choice of method, so they no longer test it.
-- `exec-dynamic-code` is solved without guides and lost with them.
+- `qwen2.5-coder:14b` cannot quote some strings that contain escaped quotes: `label-command-formatting`
+  fails on the same inexact quote even when shown the right text.
 - The Docker isolation test and model suites are not part of CI; CI runs the backend and
   frontend jobs only (both green on GitHub since `55fbcc2`).
 - The dashboard relies on the Vite dev proxy for the API token; a production build
@@ -389,10 +392,19 @@ Phase 9 — Agent-centred dashboard
   does not measure the prompt before sending it.
 - A Starlette deprecation warning recommends future TestClient migration from `httpx` to `httpx2`.
 - External Semgrep rules and live OSV access require network availability; deterministic scanners continue.
-- Edits must copy indentation exactly; only trailing whitespace is forgiven. Files with
+- Edits must copy indentation exactly; only trailing whitespace and the number of blank lines
+  are forgiven. Files with
   CRLF line endings cannot be patched, because the diff parser rejects carriage returns.
 
 ## Last Verified Commands
+
+- Repairs as instructions: the version before the change on the 15 new cases, then `python -m
+  evals run --model qwen2.5-coder:14b --guides off --guides model --publish` on all 63 cases;
+  zero regressions. A run with `OROD_MAX_PATCH_ATTEMPTS=3` on the 48 older cases, before blank
+  lines were tolerated, fixed nothing at the third attempt. All 15 real fixes pass the whole
+  pipeline when a scripted model returns them. Backend unit 388, integration 249 and e2e 26
+  passed, 2 skipped (Docker, one case without a cosmetic fix); Ruff and strict mypy (94 source
+  files) passed. The frontend is unchanged.
 
 - Applying the guides: `python -m evals run --model qwen2.5-coder:14b --guides off --guides model`
   on 48 cases with a limit of 3 attempts and again, with `--publish`, at the default 2: the same
