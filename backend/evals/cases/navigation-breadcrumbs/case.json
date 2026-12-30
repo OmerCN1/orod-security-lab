@@ -1,0 +1,21 @@
+{
+  "id": "navigation-breadcrumbs",
+  "title": "Navigation breadcrumbs",
+  "cwe": "CWE-79",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B704",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "Breadcrumbs need both escaped labels and URL scheme validation while retaining trusted markup semantics."
+}

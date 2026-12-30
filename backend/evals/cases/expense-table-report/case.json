@@ -1,0 +1,21 @@
+{
+  "id": "expense-table-report",
+  "title": "Expense table report",
+  "cwe": "CWE-79",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B702",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "Mako flags even escaped templates, requiring replacement of the rendering boundary while preserving numeric formatting."
+}
