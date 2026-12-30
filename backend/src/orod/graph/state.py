@@ -29,6 +29,8 @@ class TeamState(TypedDict, total=False):
     # What to tell the model about an unusable proposal. It can quote the repository, so it
     # is kept in the checkpoint like the diffs, but never put into an event.
     repair_hint: str | None
+    # Digest of the model's last edits until they pass, to notice a refused patch sent again.
+    refused_edits: str | None
     # The model that answered last, so a repair does not start with one that is down.
     active_model: str | None
     attempt: int
