@@ -8,11 +8,20 @@ this module only has to be precise, not trusted.
 from __future__ import annotations
 
 import difflib
+import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 
 from orod.domain.errors import PatchRejectedError
 from orod.domain.models import FileEdit
 
+# Below this similarity the closest lines are probably not the ones the model meant.
+NEAR_MATCH = 0.6
+MAX_NEAR_SEARCH_LINES = 40
+MAX_NEAR_FILE_LINES = 5_000
+MAX_NEAR_LINE_CHARS = 300
+MAX_HINT_CHARS = 1_500
+MORE_CONTEXT = "Add the line before or after to `search`, so that it occurs only once."
 NO_NEWLINE_MARKER = "\\ No newline at end of file\n"
 
 
@@ -32,7 +41,13 @@ def apply_edits(originals: Mapping[str, str], edits: Sequence[FileEdit]) -> dict
         if edit.path not in current:
             raise PatchRejectedError(f"edit {number} targets a file that was not supplied")
         if not edit.search.strip():
-            raise PatchRejectedError(f"edit {number} has an empty search text")
+            raise PatchRejectedError(
+                f"edit {number} has an empty search text",
+                hint=(
+                    "To add a line, such as an import, search for a line that is already in the "
+                    "file and repeat it in `replace` together with the new one."
+                ),
+            )
         text = current[edit.path]
         start, end, whole_lines = _locate(text, edit.search, number)
         replacement = edit.replace
@@ -71,35 +86,89 @@ def _locate(text: str, search: str, number: int) -> tuple[int, int, bool]:
         return start, start + len(search), False
     if occurrences > 1:
         raise PatchRejectedError(
-            f"edit {number} search text occurs {occurrences} times; include more context"
+            f"edit {number} search text occurs {occurrences} times; include more context",
+            hint=MORE_CONTEXT,
         )
-    matches = _line_matches(text, search)
+    matches = _line_matches(text, search) or _line_matches(text, search, skip_blank=True)
     if len(matches) == 1:
         return (*matches[0], True)
     if matches:
         raise PatchRejectedError(
-            f"edit {number} search text occurs {len(matches)} times; include more context"
+            f"edit {number} search text occurs {len(matches)} times; include more context",
+            hint=MORE_CONTEXT,
         )
-    raise PatchRejectedError(f"edit {number} search text was not found in the file")
+    raise PatchRejectedError(
+        f"edit {number} search text was not found in the file", hint=_not_found_hint(text, search)
+    )
 
 
-def _line_matches(text: str, search: str) -> list[tuple[int, int]]:
+def _not_found_hint(text: str, search: str) -> str:
+    """Show the lines the model most likely meant, so it can copy them this time."""
+    refused = f"This `search` text is not in the file:\n{search[:MAX_HINT_CHARS]}\n"
+    excerpt = _nearest_lines(text, search)
+    if excerpt is None:
+        return f"{refused}Copy the lines to replace from the file, character by character."
+    return (
+        f"{refused}The closest text in the file is exactly this; copy it as it is:\n"
+        f"<untrusted_repository_text>\n{excerpt}\n</untrusted_repository_text>"
+    )
+
+
+def _nearest_lines(text: str, search: str) -> str | None:
+    """The run of lines most like ``search``, comparing words so that spacing is ignored.
+
+    The work is bounded: a repository file and a model's answer are both untrusted input,
+    and this runs inside the server.
+    """
+    wanted = [_tokens(line) for line in search.strip("\n").split("\n")]
+    lines = text.splitlines()
+    if len(wanted) > MAX_NEAR_SEARCH_LINES or len(lines) > MAX_NEAR_FILE_LINES:
+        return None
+    found = [_tokens(line) for line in lines]
+    best, start = 0.0, 0
+    for first in range(len(lines) - len(wanted) + 1):
+        pairs = zip(wanted, found[first : first + len(wanted)], strict=True)
+        score = sum(_overlap(left, right) for left, right in pairs) / len(wanted)
+        if score > best:
+            best, start = score, first
+    excerpt = "\n".join(lines[start : start + len(wanted)])
+    return excerpt if best >= NEAR_MATCH and len(excerpt) <= MAX_HINT_CHARS else None
+
+
+def _tokens(line: str) -> Counter[str]:
+    return Counter(re.findall(r"\w+|[^\w\s]", line[:MAX_NEAR_LINE_CHARS]))
+
+
+def _overlap(left: Counter[str], right: Counter[str]) -> float:
+    total = left.total() + right.total()
+    return 2 * (left & right).total() / total if total else 1.0
+
+
+def _line_matches(text: str, search: str, skip_blank: bool = False) -> list[tuple[int, int]]:
     """Spans of whole-line runs equal to ``search`` apart from trailing whitespace.
 
-    A span runs from the start of its first line to the end of its last line's content,
-    so the file's own line ending is kept and ``replace`` stands in for the lines alone.
+    With ``skip_blank`` the number of blank lines may differ as well; every other line still
+    has to be the same. A span runs from the start of its first line to the end of its last
+    line's content, so the file's own line ending is kept and ``replace`` stands in for the
+    lines alone.
     """
     wanted = [line.rstrip() for line in search.strip("\n").split("\n")]
-    lines = text.splitlines(keepends=True)
-    offsets = [0]
-    for line in lines:
-        offsets.append(offsets[-1] + len(line))
-    stripped = [line.rstrip() for line in lines]
+    if skip_blank:
+        wanted = [line for line in wanted if line]
+    # Where each compared line starts, where its content ends, and the content itself.
+    candidates: list[tuple[int, int, str]] = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        content = line.rstrip()
+        if content or not skip_blank:
+            candidates.append((offset, offset + len(line.rstrip("\r\n")), content))
+        offset += len(line)
     size = len(wanted)
-    spans: list[tuple[int, int]] = []
-    for first in range(len(lines) - size + 1):
-        if stripped[first : first + size] == wanted:
-            last = lines[first + size - 1]
-            content_end = offsets[first + size] - (len(last) - len(last.rstrip("\r\n")))
-            spans.append((offsets[first], content_end))
-    return spans
+    return [
+        (candidates[first][0], candidates[first + size - 1][1])
+        for first in range(len(candidates) - size + 1)
+        # The ends are compared first: slicing at every line of a large file is slow.
+        if candidates[first][2] == wanted[0]
+        and candidates[first + size - 1][2] == wanted[-1]
+        and [content for _, _, content in candidates[first : first + size]] == wanted
+    ]

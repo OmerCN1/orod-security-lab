@@ -90,3 +90,28 @@ def test_a_file_without_a_final_newline_is_marked() -> None:
 
     assert diff.endswith("+value = 2\n\\ No newline at end of file\n")
     assert patch_targets(diff) == {"b.py"}
+
+
+BLANKS = "LIMIT = 3\n\n\ndef load(text):\n    return eval(text)\n"
+
+
+def test_a_different_number_of_blank_lines_still_matches() -> None:
+    edit = FileEdit(
+        path="app.py",
+        search="LIMIT = 3\n\ndef load(text):\n    return eval(text)",
+        replace="LIMIT = 4",
+    )
+
+    assert apply_edits({"app.py": BLANKS}, [edit]) == {"app.py": "LIMIT = 4\n"}
+
+
+def test_blank_lines_do_not_hide_other_differences_or_ambiguity() -> None:
+    changed = FileEdit(path="app.py", search="LIMIT = 3\n\ndef load(txt):", replace="x")
+    with pytest.raises(PatchRejectedError, match="not found"):
+        apply_edits({"app.py": BLANKS}, [changed])
+
+    twice = "a = 1\n\n\nb = 2\nc = 3\na = 1\n\n\nb = 2\n"
+    with pytest.raises(PatchRejectedError, match="occurs 2 times"):
+        apply_edits(
+            {"app.py": twice}, [FileEdit(path="app.py", search="a = 1\n\nb = 2", replace="")]
+        )

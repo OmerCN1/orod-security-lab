@@ -19,7 +19,15 @@ class ScannerOutputError(OrodError):
 
 
 class PatchRejectedError(OrodError):
-    """A generated patch violated safety constraints."""
+    """A generated patch violated safety constraints.
+
+    The message is shown and stored. ``hint`` is for the model's next attempt only, because
+    it can quote the repository.
+    """
+
+    def __init__(self, message: str = "", *, hint: str = "") -> None:
+        super().__init__(message)
+        self.hint = hint
 
 
 class ModelError(OrodError):
