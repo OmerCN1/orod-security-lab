@@ -1,0 +1,24 @@
+{
+  "id": "uppercase-worker",
+  "title": "Uppercase worker process",
+  "cwe": "CWE-78",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B602",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B404",
+    "B603"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "Switching shell off without rebuilding the argument vector loses the worker script and exact text argument."
+}
