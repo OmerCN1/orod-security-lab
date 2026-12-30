@@ -1,0 +1,21 @@
+{
+  "id": "catalog-price-update",
+  "title": "Catalog price update",
+  "cwe": "CWE-89",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B608",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "The update must bind both values while retaining conversion, validation, and row counts."
+}
