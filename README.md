@@ -18,9 +18,9 @@ The model is one part of a mostly deterministic pipeline. Scanners decide what i
 vulnerable, OROD builds the diff, validation decides whether a patch is acceptable, and a
 person decides whether it is published. The model only writes code edits.
 
-With a local model (`qwen2.5-coder:14b`), OROD fixes **14 of the 17 basic cases** in its own
-test corpus, with no regressions, and **6 of the 27 hard cases**, which need knowledge of a
-library. Without its fix guides the numbers are 15 and 1. See [Evaluation](#evaluation).
+With a local model (`qwen2.5-coder:14b`), OROD fixes **15 of the 17 basic cases** in its own
+test corpus, with no regressions, and **12 of the 42 hard cases**, which need knowledge of a
+library. Without its fix guides the numbers are 15 and 6. See [Evaluation](#evaluation).
 
 ## Contents
 
@@ -53,7 +53,7 @@ library. Without its fix guides the numbers are 15 and 1. See [Evaluation](#eval
   takes over. If nothing answers, the findings are kept and one click tries again.
 - **A person decides.** The graph pauses before publishing. Approval is refused for a patch
   that did not pass validation, once in the API and again in the graph.
-- **It is measured.** 48 controlled cases go through the real pipeline, and CI fails if the
+- **It is measured.** 63 controlled cases go through the real pipeline, and CI fails if the
   deterministic result gets worse.
 
 ## How a run works
@@ -156,6 +156,7 @@ For a code finding, the model returns edits such as this one:
 ```
 
 The `search` text must occur exactly once in the file, otherwise the proposal is rejected.
+Only trailing spaces and the number of blank lines may differ.
 OROD applies the edits, renders the unified diff and checks its paths, size and file types.
 The diff may only touch existing text files.
 
@@ -164,8 +165,10 @@ clears all of its selected advisories, taken from OSV's own fixed versions, and 
 change to the same patch
 ([ADR 0012](docs/decisions/0012-deterministic-dependency-remediation.md)).
 
-If a repair is needed, the model is told what its previous attempt changed and what
-validation reported. Your note for a sent-back patch goes to the same place, marked as
+If a repair is needed, the model gets each problem as an instruction: the edit that adds a
+missing import, the error a test printed, or the nearest text in the file when its quote was
+wrong. A model that sends the refused patch again is asked once for a different one, and then
+the attempt ends ([ADR 0015](docs/decisions/0015-repairs-as-instructions.md)). Your note for a sent-back patch goes to the same place, marked as
 reviewer feedback.
 
 ### When the model does not answer
@@ -357,7 +360,7 @@ to the event stream or replay a finished run. More detail is in
 
 ## Evaluation
 
-OROD is measured against a controlled corpus of 48 small repositories. Each has a known
+OROD is measured against a controlled corpus of 63 small repositories. Each has a known
 vulnerability (or none), an expected finding and an expected outcome, and goes through the
 real agent pipeline.
 
@@ -365,13 +368,13 @@ real agent pipeline.
 
 | Model | Detection F1 | Recall | Precision | Auto-fix rate | Hard cases | Validated but unsafe | Patch validity | Policy | Regressions | Median run | Tokens | Cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `deterministic-baseline` | 1.00 | 100% | 100% | 5% (2/44) | 0/27 | 1 | 13% | 2/2 | 0 | 0.6s | 0 | $0.00 |
-| `qwen2.5-coder:14b (guides: off)` | 1.00 | 100% | 100% | 36% (16/44) | 1/27 | 5 | 84% | 2/2 | 0 | 15.3s | 53,089 | $0.00 |
-| `qwen2.5-coder:14b (guides: model)` | 1.00 | 100% | 100% | 45% (20/44) | 6/27 | 4 | 84% | 2/2 | 0 | 16.3s | 78,440 | $0.00 |
+| `deterministic-baseline` | 1.00 | 100% | 100% | 3% (2/59) | 0/42 | 2 | 15% | 2/2 | 0 | 0.6s | 0 | $0.00 |
+| `qwen2.5-coder:14b (guides: off)` | 1.00 | 100% | 100% | 36% (21/59) | 6/42 | 7 | 77% | 2/2 | 0 | 17.2s | 83,813 | $0.00 |
+| `qwen2.5-coder:14b (guides: model)` | 1.00 | 100% | 100% | 46% (27/59) | 12/42 | 6 | 83% | 2/2 | 0 | 21.9s | 117,103 | $0.00 |
 
 <!-- EVAL_TABLE_END -->
 
-- **Auto-fix rate** counts the 44 cases that expect a validated patch: 17 basic, 27 hard.
+- **Auto-fix rate** counts the 59 cases that expect a validated patch: 17 basic, 42 hard.
 - **Hard cases** need more than the flagged line: a sort column that cannot be a bound
   parameter, a password hash, a TLS context. A hidden attack test decides them.
 - **Validated but unsafe** counts patches that passed OROD's own checks although the attack
@@ -385,17 +388,17 @@ real agent pipeline.
 The two model rows differ only in the [fix guides](#where-rag-fits) in the prompt: none, or
 the one the model picks, which is the default.
 
-**The guides help.** With them the model fixes 20 of the 44 cases instead of 16: six hard cases
-instead of one, for one basic case less, and for about 50% more tokens. The hard cases were written
-in two sets. The second set, 15 cases by an author who saw neither the guides nor OROD, shows
-the same effect as the first (1 to 4 of 15, after 0 to 2 of 12). It is still a small corpus.
+**The guides help.** With them the model fixes 27 of the 59 cases instead of 21: twelve hard
+cases instead of six, for about 40% more tokens. The hard cases were written in three sets, the
+last two by an author who saw neither the guides nor OROD. With guides the model fixes 4 of 12,
+3 of 15 and 5 of 15; without them 1, 1 and 4. It is still a small corpus.
 
-**What still fails is mostly the edit, not the knowledge.** The model calls a function it did
-not import, or quotes the file inexactly. In the runs that were traced it answered the refusal
-with the same edit again. A third attempt, tried on all cases, fixed nothing, so the limit
-stays at two.
+**Repairs help a little.** A refused patch now comes back to the model as instructions. On the
+newest 15 cases, whose results were not seen until the code was final, that raised 4 fixes to 5.
+What fails after that is mostly the fix itself. A third attempt was tried on 44 cases and fixed
+none, so the limit stays at two.
 
-**A few unsafe patches still pass**, four with guides and five without. Examples are a template
+**A few unsafe patches still pass**, six with guides and seven without. Examples are a template
 that marks one field as `safe`, and MD5 for passwords marked `usedforsecurity=False`. A passed
 validation means that nothing broke and the scanner is quiet. It does not prove that the hole is
 closed, which is why a person decides.
