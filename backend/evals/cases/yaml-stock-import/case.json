@@ -1,0 +1,21 @@
+{
+  "id": "yaml-stock-import",
+  "title": "YAML stock import",
+  "cwe": "CWE-502",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B506",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "The loader must retain native dates and legacy coordinate tuples while refusing arbitrary Python object construction."
+}
