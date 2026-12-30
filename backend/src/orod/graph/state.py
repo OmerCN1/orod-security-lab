@@ -26,6 +26,9 @@ class TeamState(TypedDict, total=False):
     model_error: str | None
     # What the interrupted attempt was meant to repair, kept for the next try.
     previous_error: str | None
+    # What to tell the model about an unusable proposal. It can quote the repository, so it
+    # is kept in the checkpoint like the diffs, but never put into an event.
+    repair_hint: str | None
     # The model that answered last, so a repair does not start with one that is down.
     active_model: str | None
     attempt: int

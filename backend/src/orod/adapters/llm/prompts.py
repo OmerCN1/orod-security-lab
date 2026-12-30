@@ -124,13 +124,17 @@ def build_patch_prompt(
         if reviewer_feedback
         else ""
     )
+    # A repair ends with what went wrong: small models follow what they read last, and the
+    # source files would otherwise stand between the instructions and the answer.
+    previous = f"Previous attempt: {previous_error or 'none'}\n"
     return (
         f"Repository summary: {snapshot.summary}\n"
         f"Findings:\n{finding_text}\n"
-        f"Previous attempt: {previous_error or 'none'}\n\n"
+        f"{'' if previous_error else previous}\n"
         f"{_guide_section(findings[:MAX_PROMPT_FINDINGS])}"
         f"{review_section}"
         f"{sources}"
+        + (f"\n\n{previous}" if previous_error else "")
     )
 
 

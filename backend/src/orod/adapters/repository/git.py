@@ -372,6 +372,7 @@ class GitRepositoryAdapter:
             tolerated_failures=tolerated_count,
             tests_ran=pytest_outcome.ran,
             summary=self._validation_summary(passed, problems, tolerated_count, pytest_outcome),
+            problems=problems,
         )
 
     def _runner_for(self, snapshot: RepositorySnapshot) -> CommandRunner | None:

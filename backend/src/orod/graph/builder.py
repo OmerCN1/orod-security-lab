@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 
@@ -10,8 +9,8 @@ from langgraph.types import interrupt
 from orod.agents.base import AgentServices
 from orod.application.finding_regressions import introduced_high_risk
 from orod.application.model_recovery import ModelSwitch, RetryPolicy, ask_with_recovery
+from orod.application.repair_context import describe_previous_attempt
 from orod.domain.dependencies import import_name, plan_upgrades
-from orod.domain.diffs import split_by_file
 from orod.domain.errors import (
     ModelError,
     OrodError,
@@ -58,55 +57,12 @@ def scanner_failure_detail(exc: Exception) -> str:
     return type(exc).__name__
 
 
-MAX_PREVIOUS_DIFF_CHARS = 4_000
 # Without a model to pick one, the second guide covers a near miss of the rule lookup.
 GUIDES_PER_FINDING = 2
 # As many findings as one patch prompt lists.
 MAX_GUIDED_FINDINGS = 10
 # Enough to learn which libraries a repository uses without parsing a huge one twice.
 MAX_IMPORT_FILES = 500
-
-
-def describe_previous_attempt(
-    previous_patch: dict[str, Any] | None,
-    validation: dict[str, Any] | None,
-    regenerating: bool,
-    editable: Collection[str] | None = None,
-) -> str | None:
-    """What the model needs to know about the attempt that was just discarded.
-
-    Every attempt starts from the base revision, so without this the model cannot tell
-    that its earlier change is gone and tends to repeat it - fixing the same finding
-    again and missing the one validation reported.
-
-    With ``editable``, only the diff sections of those files are shown. The rest - a
-    dependency pin change OROD made itself - is not the model's to repeat, and an edit
-    to a file it was not given rejects the whole proposal.
-    """
-    summary = str((validation or {}).get("summary") or "")
-    passed = bool((validation or {}).get("passed"))
-    if not previous_patch:
-        # A rejected proposal: only the reason is known. A passing validation is not an
-        # error to repair.
-        return summary or None if not passed else None
-    diff = str(previous_patch.get("unified_diff") or "")
-    if editable is not None:
-        allowed = set(editable)
-        diff = "".join(section for path, section in split_by_file(diff).items() if path in allowed)
-    diff = diff[:MAX_PREVIOUS_DIFF_CHARS] or "(none of the files below)"
-    reason = (
-        "It passed validation, but the reviewer asked for a different patch."
-        if passed or regenerating
-        else f"Validation rejected it: {summary}"
-    )
-    return (
-        f"{reason}\n"
-        "That attempt was discarded, so every file below is back at its original "
-        "content. It changed:\n"
-        f"<previous_patch>\n{diff}\n</previous_patch>\n"
-        "This attempt must resolve every listed finding, not only the ones the "
-        "discarded attempt addressed."
-    )
 
 
 def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
@@ -222,6 +178,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             "patch": None,
             "attempt": attempt,
             "errors": [*state.get("errors", []), reason],
+            "repair_hint": exc.hint or None,
         }
 
     async def report_switch(state: TeamState, switch: ModelSwitch) -> None:
@@ -598,7 +555,11 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 f"Previous patch reverted; attempt {attempt} starts from the base revision",
                 payload={"attempt": attempt, "reverted": True},
             )
-        carried: dict[str, object] = {"model_error": None, "previous_error": None}
+        carried: dict[str, object] = {
+            "model_error": None,
+            "previous_error": None,
+            "repair_hint": None,
+        }
         if "validation_baseline" not in state:
             # Measured once, on the untouched base revision, so validation can tell a
             # failure the patch introduced from one the repository already had.
@@ -647,7 +608,9 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 previous_patch,
                 state.get("validation"),
                 bool(state.get("reviewer_feedback")),
-                editable=sources,
+                sources=sources,
+                guides=[guide for item in code_findings for guide in item.guides],
+                hint=state.get("repair_hint"),
             ) or state.get("previous_error")
             reviewer_feedback = state.get("reviewer_feedback") or None
             models = services.llms.candidates(state.get("active_model") or state.get("model"))
@@ -663,22 +626,18 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             async def report(switch: ModelSwitch) -> None:
                 await report_switch(state, switch)
 
+            policy = RetryPolicy(
+                max_calls=services.settings.llm_max_calls,
+                base_delay_seconds=services.settings.llm_retry_delay_seconds,
+                window_seconds=services.settings.llm_timeout_seconds,
+            )
             try:
-                proposal, _ = await ask_with_recovery(
-                    models,
-                    ask,
-                    report,
-                    RetryPolicy(
-                        max_calls=services.settings.llm_max_calls,
-                        base_delay_seconds=services.settings.llm_retry_delay_seconds,
-                        window_seconds=services.settings.llm_timeout_seconds,
-                    ),
-                )
+                proposal, _ = await ask_with_recovery(models, ask, report, policy)
             except ModelError as exc:
                 return {**carried, **await stop_without_model(state, attempt, exc, previous_error)}
             except PatchRejectedError as exc:
                 rejected = await reject_patch(state, attempt, exc, author=asked)
-                return {**rejected, **carried, "active_model": asked}
+                return {**carried, **rejected, "active_model": asked}
             carried["active_model"] = asked
             if proposal is not None and proposal.author is None:
                 proposal.author = asked
@@ -713,7 +672,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             applied_diff = await services.repository.apply_patch(snapshot, proposal)
         except PatchRejectedError as exc:
             author = proposal.author if proposal is not None else None
-            return {**await reject_patch(state, attempt, exc, author=author), **carried}
+            return {**carried, **await reject_patch(state, attempt, exc, author=author)}
         proposal.unified_diff = applied_diff
         await mutate_run(state, patch=proposal)
         await emit(
@@ -816,6 +775,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                         sorted({f"{rule_id} in {path}" for _, rule_id, path in residual_targets})
                     )
                     result.summary = f"Patch did not resolve selected findings: {residual_rules}"
+                    result.problems = [f"scan: {item}" for item in residual_rules.split(", ")]
                 elif introduced:
                     result.passed = False
                     introduced_rules = ", ".join(
@@ -828,6 +788,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                     result.summary = (
                         f"Patch introduced new high/critical security findings: {introduced_rules}"
                     )
+                    result.problems = [result.summary]
                 elif excluded:
                     # The reviewer approves on this summary, so it names what was not checked.
                     result.summary += (
