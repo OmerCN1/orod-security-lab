@@ -1,0 +1,24 @@
+{
+  "id": "sorting-interpreter",
+  "title": "Sorting interpreter worker",
+  "cwe": "CWE-426",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B607",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B404",
+    "B603"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "An absolute, known interpreter is required while preserving the JSON worker protocol."
+}

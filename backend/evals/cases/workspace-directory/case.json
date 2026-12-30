@@ -1,0 +1,21 @@
+{
+  "id": "workspace-directory",
+  "title": "Workspace directory setup",
+  "cwe": "CWE-78",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B605",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "The replacement must implement recursive, idempotent directory creation and preserve paths containing spaces."
+}

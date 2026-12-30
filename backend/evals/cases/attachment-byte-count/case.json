@@ -1,0 +1,23 @@
+{
+  "id": "attachment-byte-count",
+  "title": "Attachment byte counts",
+  "cwe": "CWE-78",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B602",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B404"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "Removing the shell requires replacing input redirection and preserving binary byte counts."
+}
