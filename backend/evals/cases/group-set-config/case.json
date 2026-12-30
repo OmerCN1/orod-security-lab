@@ -1,0 +1,21 @@
+{
+  "id": "group-set-config",
+  "title": "Group collection configuration",
+  "cwe": "CWE-95",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B307",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "A literal parser must also handle the documented empty and frozen collection constructors without evaluating arbitrary calls."
+}

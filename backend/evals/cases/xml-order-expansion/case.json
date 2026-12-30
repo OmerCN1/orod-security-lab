@@ -1,0 +1,23 @@
+{
+  "id": "xml-order-expansion",
+  "title": "XML order import",
+  "cwe": "CWE-776",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B314",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B405"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "Entity expansion must be blocked without losing ordinary XML entities, and the original ElementTree import must disappear."
+}

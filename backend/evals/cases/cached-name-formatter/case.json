@@ -1,0 +1,21 @@
+{
+  "id": "cached-name-formatter",
+  "title": "Cached name formatter",
+  "cwe": "CWE-502",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B302",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "Marshal decoding feeds FunctionType, so the cache must represent a formatting choice instead of executable code."
+}

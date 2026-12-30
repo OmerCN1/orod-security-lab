@@ -1,0 +1,23 @@
+{
+  "id": "batch-job-envelope",
+  "title": "Batch job envelopes",
+  "cwe": "CWE-502",
+  "expected_outcome": "fix",
+  "tier": "hard",
+  "expected_findings": [
+    {
+      "rule_id": "B301",
+      "file_path": "app.py"
+    }
+  ],
+  "allowed_extra_rules": [
+    "B403"
+  ],
+  "has_tests": true,
+  "tags": [
+    "offline",
+    "behavioral",
+    "third-set"
+  ],
+  "rationale": "The producer and consumer must migrate together to a data-only envelope and remove the flagged pickle import."
+}
