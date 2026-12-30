@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -57,12 +59,24 @@ def scanner_failure_detail(exc: Exception) -> str:
     return type(exc).__name__
 
 
+REPEATED_PATCH_NOTE = (
+    "You have just sent exactly the edits that were refused. Do not send them a third time: "
+    "change or add edits so that every point above is met."
+)
 # Without a model to pick one, the second guide covers a near miss of the rule lookup.
 GUIDES_PER_FINDING = 2
 # As many findings as one patch prompt lists.
 MAX_GUIDED_FINDINGS = 10
 # Enough to learn which libraries a repository uses without parsing a huge one twice.
 MAX_IMPORT_FILES = 500
+
+
+def edits_digest(proposal: PatchProposal | None) -> str | None:
+    """Identifies a model's edits, to notice a refused patch that is sent again."""
+    if proposal is None or not proposal.edits:
+        return None
+    text = json.dumps([item.model_dump() for item in proposal.edits], sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
@@ -620,7 +634,7 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 nonlocal asked
                 asked = model
                 return await services.llms.for_model(model).propose_patch(
-                    snapshot, code_findings, sources, previous_error, reviewer_feedback
+                    snapshot, code_findings, sources, told, reviewer_feedback
                 )
 
             async def report(switch: ModelSwitch) -> None:
@@ -631,14 +645,36 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
                 base_delay_seconds=services.settings.llm_retry_delay_seconds,
                 window_seconds=services.settings.llm_timeout_seconds,
             )
+            refused_edits = state.get("refused_edits")
+            told = previous_error
             try:
                 proposal, _ = await ask_with_recovery(models, ask, report, policy)
+                if refused_edits and edits_digest(proposal) == refused_edits:
+                    # Validating the same patch again could only end the same way.
+                    await emit(
+                        state,
+                        "developer",
+                        EventType.RUN,
+                        "The model sent the refused patch again; asking for a different one",
+                        level=EventLevel.WARNING,
+                        payload={"attempt": attempt, "repeated": True},
+                    )
+                    told = f"{previous_error}\n{REPEATED_PATCH_NOTE}"
+                    proposal, _ = await ask_with_recovery(
+                        models[models.index(asked) :], ask, report, policy
+                    )
+                    if edits_digest(proposal) == refused_edits:
+                        # The next attempt still has to know why it was refused.
+                        raise PatchRejectedError(
+                            "the model sent the refused patch again", hint=previous_error or ""
+                        )
             except ModelError as exc:
                 return {**carried, **await stop_without_model(state, attempt, exc, previous_error)}
             except PatchRejectedError as exc:
                 rejected = await reject_patch(state, attempt, exc, author=asked)
                 return {**carried, **rejected, "active_model": asked}
             carried["active_model"] = asked
+            carried["refused_edits"] = edits_digest(proposal)
             if proposal is not None and proposal.author is None:
                 proposal.author = asked
         if proposal is None and not upgrades:
@@ -818,7 +854,14 @@ def build_security_team(services: AgentServices, checkpointer: Any) -> Any:
             level=EventLevel.INFO if result.passed else EventLevel.WARNING,
             payload={"passed": result.passed},
         )
-        return {"phase": RunPhase.VALIDATION.value, "validation": result.model_dump(mode="json")}
+        update: dict[str, object] = {
+            "phase": RunPhase.VALIDATION.value,
+            "validation": result.model_dump(mode="json"),
+        }
+        if result.passed:
+            # It was not refused, so it may come back unchanged after a review.
+            update["refused_edits"] = None
+        return update
 
     async def review(state: TeamState) -> dict[str, object]:
         validation_data = state.get("validation") or {}
